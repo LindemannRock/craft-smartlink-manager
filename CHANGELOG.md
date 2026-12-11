@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.39.1](https://github.com/LindemannRock/craft-smartlink-manager/compare/v5.39.0...v5.39.1) (2026-12-11)
+
+
+### Fixed
+
+* **deps:** require Craft 5.12.6, Base 5.41.1, Logging Library 5.21.2 and Redirect 5.43.0 (dev) ([3355317](https://github.com/LindemannRock/craft-smartlink-manager/commit/3355317c9b75243c9d9fba02e504139f91544e73))
+
 ## [5.39.0](https://github.com/LindemannRock/craft-smartlink-manager/compare/v5.38.0...v5.39.0) - 2026-11-27
 
 
