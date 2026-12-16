@@ -2,6 +2,10 @@
 
 Common issues encountered when setting up and using SmartLink Manager, with steps to diagnose and fix each one.
 
+## Why are some labels still in English after I select Bokmål?
+
+Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
+
 ## Smart Link Returns 404
 
 **Symptom:** Visiting `/go/{slug}` returns a 404 error.
