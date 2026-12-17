@@ -261,13 +261,13 @@ class SmartLinkType extends BaseElementLinkType
         // Use current site context for validation
         $currentSiteId = $this->detectCurrentSiteId();
 
-        $smartLink = SmartLink::find()
+        $exists = SmartLink::find()
             ->id($elementId)
             ->siteId($currentSiteId)
             ->status(null)
-            ->one();
+            ->exists();
 
-        if (!$smartLink) {
+        if (!$exists) {
             $error = Craft::t('smartlink-manager', '{pluginName} not found.', [
                 'pluginName' => SmartLinkManager::$plugin->getSettings()->getDisplayName(),
             ]);

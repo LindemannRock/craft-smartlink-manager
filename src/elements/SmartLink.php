@@ -632,6 +632,19 @@ class SmartLink extends Element
         return $attributes;
     }
     
+    /** @var array|null Query projection for this construction only. */
+    private ?array $siteContentProjection = null;
+
+    /**
+     * @inheritdoc
+     */
+    public function __construct($config = [])
+    {
+        $this->siteContentProjection = $config['_smartLinkContent'] ?? null;
+        unset($config['_smartLinkContent']);
+        parent::__construct($config);
+    }
+
     /**
      * @inheritdoc
      */
@@ -642,9 +655,15 @@ class SmartLink extends Element
         // Set logging handle for LoggingTrait
         $this->setLoggingHandle(SmartLinkManager::$plugin->id);
 
-        // If we have an ID but no content loaded yet, load it now
-        if ($this->id && $this->siteId && $this->fallbackUrl === null) {
-            $this->loadContent();
+        // Apply localized values after Craft has initialized the main element.
+        $projection = $this->siteContentProjection;
+        $this->siteContentProjection = null;
+        if ($this->id && $this->siteId && $this->fallbackUrl === null && !$this->getIsRevision()) {
+            if ($projection === null || $projection['id'] !== $this->id || $projection['siteId'] !== $this->siteId) {
+                $this->loadContent();
+            } elseif ($projection['content'] !== null) {
+                $this->applySiteContent($projection['content']);
+            }
         }
 
         // Normalize date values
@@ -687,19 +706,23 @@ class SmartLink extends Element
         ]);
 
         if ($contentRecord) {
-            // Override with site-specific content
-            $this->title = $contentRecord->title;
-            $this->description = $contentRecord->description;
-            $this->iosUrl = $contentRecord->iosUrl;
-            $this->androidUrl = $contentRecord->androidUrl;
-            $this->huaweiUrl = $contentRecord->huaweiUrl;
-            $this->amazonUrl = $contentRecord->amazonUrl;
-            $this->windowsUrl = $contentRecord->windowsUrl;
-            $this->macUrl = $contentRecord->macUrl;
-            $this->fallbackUrl = $contentRecord->fallbackUrl;
-            $this->imageId = $contentRecord->imageId;
-            $this->imageSize = $contentRecord->imageSize ?? 'xl';
+            $this->applySiteContent($contentRecord->getAttributes());
         }
+    }
+
+    private function applySiteContent(array $content): void
+    {
+        $this->title = $content['title'];
+        $this->description = $content['description'];
+        $this->iosUrl = $content['iosUrl'];
+        $this->androidUrl = $content['androidUrl'];
+        $this->huaweiUrl = $content['huaweiUrl'];
+        $this->amazonUrl = $content['amazonUrl'];
+        $this->windowsUrl = $content['windowsUrl'];
+        $this->macUrl = $content['macUrl'];
+        $this->fallbackUrl = $content['fallbackUrl'];
+        $this->imageId = $content['imageId'];
+        $this->imageSize = $content['imageSize'] ?? 'xl';
     }
 
     /**

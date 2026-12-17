@@ -19,6 +19,16 @@ Returns a new `SmartLinkQuery` instance, optionally configured with the given cr
 {% set links = query.all() %}
 ```
 
+Each smart link in the result already has its site's title, description, image ID and destination URLs. You can read those values directly inside a loop. For example, to list the same links across sites, keep both the element ID and the site ID so that one translation never overwrites another.
+
+```twig
+{% for link in craft.smartLinks.find().site('*').all() %}
+    <a href="{{ link.url }}" data-link="{{ link.id }}-{{ link.siteId }}">{{ link.title }}</a>
+{% endfor %}
+```
+
+Use `ids()` when you only need identifiers. `asArray()` returns raw query columns and skips the step that fills in localized destinations.
+
 ---
 
 ### `all(criteria)`

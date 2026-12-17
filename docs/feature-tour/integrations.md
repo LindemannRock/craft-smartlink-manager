@@ -132,10 +132,19 @@ When a Link field contains a SmartLink selection, the field value resolves to th
 
 ```twig
 {# In a matrix block with a Link field named 'ctaLink' #}
-<a href="{{ block.ctaLink.url }}">{{ block.ctaLink.text }}</a>
+<a href="{{ block.ctaLink.url }}">{{ block.ctaLink.label }}</a>
 ```
 
-If the smart link is disabled or expired, the URL returns `null` — the same behavior as a disabled entry in a Link field.
+When you save a Link field, SmartLink Manager checks that the selected smart link exists on the site you're editing. A site ID stored with the selection doesn't override that check. Each valid reference takes one existence lookup, even if another field uses the same link.
+
+A disabled, scheduled or expired smart link can still pass validation. To hide the button until its destination is live, use Craft's status-aware URL check.
+
+```twig
+{% set url = block.ctaLink ? block.ctaLink.getUrl(false) : '' %}
+{% if url %}
+    <a href="{{ url }}">{{ block.ctaLink.label }}</a>
+{% endif %}
+```
 
 ### SmartLinkType
 

@@ -345,6 +345,12 @@ Use `{siteHandle}` for the most readable and portable troubleshooting path. Nume
 
 ---
 
+## Why does my smart link list run a query for every row?
+
+A standard [smart link query](../developers/template-variables.md) loads localized destinations with the links. If your template looks up each link again inside a loop, read `link.title`, `link.description` and `link.fallbackUrl` directly from the results instead. Loading an image asset or an author can still trigger a separate query.
+
+If saving a page with many [Link fields](../feature-tour/integrations.md#craft-link-field-integration) is slow, check how many references the page validates. Each check looks up the ID on the current site, including repeated selections.
+
 ## "No Smart Links Found" When Querying in Templates
 
 **Symptom:** `craft.smartLinks.all()` returns an empty array even though smart links exist in the CP.
@@ -354,13 +360,13 @@ Use `{siteHandle}` for the most readable and portable troubleshooting path. Nume
 1. **Default status filter** — by default, `craft.smartLinks.all()` only returns **enabled** smart links. If all your links are disabled, pending, or expired, the result will be empty. Use `.status(null)` to return all:
 
     ```twig
-    {% set links = craft.smartLinks.status(null).all() %}
+    {% set links = craft.smartLinks.find().status(null).all() %}
     ```
 
 2. **Site scope** — in a multi-site setup, queries default to the current site. Smart links created under a different site won't appear. Use `.site('*')` to query across all sites:
 
     ```twig
-    {% set links = craft.smartLinks.site('*').all() %}
+    {% set links = craft.smartLinks.find().site('*').all() %}
     ```
 
 3. **Permissions** — anonymous Twig queries are not restricted by user permissions, but if you're debugging from a logged-in user context, confirm no unexpected permission checks are filtering results.

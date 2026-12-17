@@ -8,9 +8,13 @@
 
 namespace lindemannrock\smartlinkmanager\elements\db;
 
+use Craft;
+use craft\base\ElementInterface;
+use craft\db\Query;
 use craft\elements\db\ElementQuery;
 use craft\helpers\Db;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
+use lindemannrock\smartlinkmanager\records\SmartLinkContentRecord;
 
 /**
  * SmartLinkQuery represents a SELECT SQL statement for smart links.
@@ -22,6 +26,19 @@ use lindemannrock\smartlinkmanager\elements\SmartLink;
  */
 class SmartLinkQuery extends ElementQuery
 {
+    private const CONTENT_COLUMNS = [
+        'smartLinkId', 'siteId', 'title', 'description', 'iosUrl', 'androidUrl', 'huaweiUrl',
+        'amazonUrl', 'windowsUrl', 'macUrl', 'fallbackUrl', 'imageId', 'imageSize',
+    ];
+
+    private bool $selectContent = false;
+
+    /** @var array<int, array<int, bool>> IDs by site awaiting Craft eager or partial hydration. */
+    private array $pendingIds = [];
+
+    /** @var array<int, array<int, array>> Localized rows for the current result only. */
+    private array $contentRows = [];
+
     // Store slug in custom property to prevent Craft from adding elements_sites.slug filter
     /**
      * @var mixed|null Smart link slug filter stored separately from the base query
@@ -100,6 +117,89 @@ class SmartLinkQuery extends ElementQuery
     {
         $this->withSyntheticUris = $value;
         return $this;
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function all($db = null): array
+    {
+        $this->selectContent = !$this->asArray;
+        try {
+            return parent::all($db);
+        } finally {
+            $this->selectContent = false;
+        }
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function one($db = null): mixed
+    {
+        $this->selectContent = !$this->asArray;
+        try {
+            return parent::one($db);
+        } finally {
+            $this->selectContent = false;
+        }
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function populate($rows): array
+    {
+        $this->pendingIds = $this->contentRows = [];
+
+        // Craft fetches raw arrays first for eager loading. Defer the batch
+        // until createElement() so plain array results never read content.
+        if ($rows && !array_key_exists('_sl_smartLinkId', reset($rows))) {
+            foreach ($rows as $row) {
+                if (is_numeric($row['id'] ?? null) && !isset($row['fallbackUrl']) && empty($row['revisionId'])) {
+                    $siteId = $row['siteId'] ?? Craft::$app->getSites()->getPrimarySite()->id;
+                    if (is_numeric($siteId)) {
+                        $this->pendingIds[(int)$siteId][(int)$row['id']] = true;
+                    }
+                }
+            }
+        }
+
+        return parent::populate($rows);
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function createElement(array $row): ElementInterface
+    {
+        $id = (int)($row['id'] ?? 0);
+        $siteId = (int)($row['siteId'] ?? Craft::$app->getSites()->getPrimarySite()->id);
+        if (array_key_exists('_sl_smartLinkId', $row)) {
+            $content = [];
+            foreach (self::CONTENT_COLUMNS as $column) {
+                $content[$column] = $row['_sl_' . $column];
+                unset($row['_sl_' . $column]);
+            }
+            $content = $content['smartLinkId'] === null ? null : $content;
+        } elseif (isset($this->pendingIds[$siteId][$id])) {
+            if (!isset($this->contentRows[$siteId])) {
+                $this->contentRows[$siteId] = (new Query())
+                    ->select(self::CONTENT_COLUMNS)
+                    ->from(SmartLinkContentRecord::tableName())
+                    ->where(['siteId' => $siteId, 'smartLinkId' => array_keys($this->pendingIds[$siteId])])
+                    ->indexBy('smartLinkId')
+                    ->all();
+            }
+            $content = $this->contentRows[$siteId][$id] ?? null;
+            unset($this->pendingIds[$siteId][$id], $this->contentRows[$siteId][$id]);
+        } else {
+            return parent::createElement($row);
+        }
+
+        $row['_smartLinkContent'] = compact('id', 'siteId', 'content');
+
+        return parent::createElement($row);
     }
 
     /**
@@ -187,6 +287,20 @@ class SmartLinkQuery extends ElementQuery
             // Ensure we get the enabled status from elements_sites
             'elements_sites.enabled',
         ]);
+
+        // A wider outer row can change the database's sort of tied timestamps
+        // in ordered lists and exports. Keep their original SQL and batch the
+        // returned variants in populate(), as we do for partial selections.
+        $orderedList = $this->orderBy && !$this->id;
+        if ($this->selectContent && !$orderedList && isset($this->select['**'])) {
+            $this->query->leftJoin(
+                ['slContent' => SmartLinkContentRecord::tableName()],
+                '[[slContent.smartLinkId]] = [[elements.id]] AND [[slContent.siteId]] = [[elements_sites.siteId]]',
+            );
+            foreach (self::CONTENT_COLUMNS as $column) {
+                $this->query->addSelect(['_sl_' . $column => 'slContent.' . $column]);
+            }
+        }
 
         if ($this->_smartLinkSlug !== null) {
             $this->subQuery->andWhere(Db::parseParam('smartlinkmanager.slug', $this->_smartLinkSlug));
