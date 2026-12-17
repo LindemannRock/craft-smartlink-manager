@@ -73,3 +73,11 @@ Event::on(
     }
 );
 ```
+
+## Validating a smart link before save
+
+If your module changes a SmartLink in a Craft save listener, check the return value of `SmartLinksService::saveSmartLink()`. Craft can reject the changed value even when the original submission was valid. For example, if a listener replaces the fallback URL with an unsupported address, the service returns `false`. Read `$smartLink->getErrors('fallbackUrl')` for the reason.
+
+By default, the service validates the submitted values first. Invalid submissions stop before Craft calls your save listener. Ordinary saves reuse that validation. When a field layout contains custom fields or a validation or before-save listener is registered, Craft validates again during the save. Keep validation handlers safe to run more than once.
+
+Passing `runValidation: false` skips the initial check only. Craft still validates the element during the save.

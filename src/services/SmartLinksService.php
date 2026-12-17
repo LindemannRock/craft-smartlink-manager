@@ -10,6 +10,7 @@ namespace lindemannrock\smartlinkmanager\services;
 
 use Craft;
 use craft\base\Component;
+use craft\services\Elements;
 use lindemannrock\base\helpers\PluginHelper;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
@@ -58,11 +59,21 @@ class SmartLinksService extends Component
      * Save a smart link
      *
      * @param SmartLink $smartLink
-     * @param bool $runValidation
+     * @param bool $runValidation Whether to validate before entering Craft’s save lifecycle.
      * @return bool
      */
     public function saveSmartLink(SmartLink $smartLink, bool $runValidation = true): bool
     {
+        // Preserve early rejection and the original event sequence for extensions.
+        // A false argument skips only preflight, never Craft validation.
+        $validateInCraft = !$runValidation
+            || $smartLink::class !== SmartLink::class
+            || $smartLink->duplicateOf !== null
+            || $smartLink->propagating
+            || $smartLink->hasEventHandlers(SmartLink::EVENT_DEFINE_RULES)
+            || $smartLink->hasEventHandlers(SmartLink::EVENT_BEFORE_VALIDATE)
+            || $smartLink->hasEventHandlers(SmartLink::EVENT_AFTER_VALIDATE);
+
         if ($runValidation && !$smartLink->validate()) {
             $this->logInfo('Smart link not saved due to validation errors', [
                 'errors' => $smartLink->getErrors(),
@@ -80,8 +91,14 @@ class SmartLinksService extends Component
             }
         }
 
-        // Save the element
-        $success = Craft::$app->elements->saveElement($smartLink, true, true, true);
+        // Fields and save listeners can change validated input before Craft writes it.
+        $elements = Craft::$app->getElements();
+        $validateInCraft = $validateInCraft
+            || $elements->hasEventHandlers(Elements::EVENT_BEFORE_SAVE_ELEMENT)
+            || $smartLink->hasEventHandlers(SmartLink::EVENT_BEFORE_SAVE)
+            || !empty($smartLink->getFieldLayout()?->getCustomFields());
+
+        $success = $elements->saveElement($smartLink, $validateInCraft, true, true);
 
         if ($success) {
             // Handle slug changes - create redirect from old to new
