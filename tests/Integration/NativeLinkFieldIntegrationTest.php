@@ -11,6 +11,8 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
+use craft\events\ModelEvent;
+use craft\fields\Link;
 use lindemannrock\smartlinkmanager\elements\db\SmartLinkQuery;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\integrations\SmartLinkType;
@@ -121,5 +123,173 @@ final class NativeLinkFieldIntegrationTest extends TestCase
             Event::off(SmartLinkQuery::class, SmartLinkQuery::EVENT_BEFORE_PREPARE, $listener);
         }
         self::assertSame([[$link->siteId, null]], $criteria);
+    }
+
+    public function testSavedChangesRefreshOnlyTheSelectedLinkAcrossFieldInstances(): void
+    {
+        $link = $this->seedSmartLink(['title' => 'Launch']);
+        $other = $this->seedSmartLink();
+        $type = new SmartLinkType();
+        $token = "{smartLink:$link->id:url}";
+        $otherToken = $type->normalizeValue($other);
+        $unrelated = $type->element($otherToken);
+        self::assertInstanceOf(SmartLink::class, $unrelated);
+        $field = new Link(['types' => ['smartLink']]);
+        $value = $field->normalizeValue(['type' => 'smartLink', 'value' => $link->id], null);
+        $previous = $value->getElement();
+        $padded = "{smartLink:00$link->id:url}";
+        self::assertSame('Launch', $type->linkLabel($padded));
+        self::assertInstanceOf(SmartLink::class, $previous);
+        self::assertSame('Launch', $value->getLabel());
+
+        foreach (['Summer', 'Winter'] as $title) {
+            $edit = $this->smartLinks->getSmartLinkById($link->id, $link->siteId);
+            self::assertNotSame($previous, $edit);
+            $edit->title = $title;
+            $edit->description = "$title offer";
+            $edit->iosUrl = "https://example.com/$title";
+            self::assertTrue($this->smartLinks->saveSmartLink($edit));
+            self::assertSame($title, $this->smartLinks->getSmartLinkById($link->id, $link->siteId)->title);
+            self::assertSame($title, $type->linkLabel($token));
+            self::assertSame($title, $type->linkLabel($padded));
+            $current = $value->getElement();
+            self::assertInstanceOf(SmartLink::class, $current);
+            self::assertNotSame($previous, $current);
+            self::assertSame($edit->description, $current->description);
+            self::assertSame($edit->iosUrl, $current->iosUrl);
+            [$sql] = SmartLinkQueryProbe::observe(static function() use ($type, $token, $current, $otherToken, $unrelated, $value, $title): void {
+                self::assertSame($current, $type->element($token));
+                self::assertSame($title, $value->getLabel());
+                self::assertSame($unrelated, $type->element($otherToken));
+            });
+            self::assertSame([], $sql);
+            $previous = $current;
+        }
+    }
+
+    public function testNativeSaveRefreshesLocalizedAndSharedValuesForBothSites(): void
+    {
+        $link = $this->seedSmartLink(['title' => 'Launch']);
+        $type = new SmartLinkType();
+        $token = $type->normalizeValue($link);
+        $sites = Craft::$app->getSites();
+        $primary = $sites->getCurrentSite();
+        $de = $sites->getSiteByHandle('smartlinkDe');
+        self::assertSame('Launch', $type->linkLabel($token));
+        try {
+            $sites->setCurrentSite($de);
+            self::assertSame($de->id, $type->element($token)->siteId);
+            $edit = $this->smartLinks->getSmartLinkById($link->id, $de->id);
+            $edit->title = 'Start';
+            $edit->fallbackUrl = 'https://example.com/de';
+            $edit->trackAnalytics = false;
+            $edit->setEnabledForSite(false);
+            self::assertTrue(Craft::$app->getElements()->saveElement($edit));
+            self::assertSame('Start', $type->linkLabel($token));
+            $localized = $type->element($token);
+            self::assertInstanceOf(SmartLink::class, $localized);
+            self::assertFalse($localized->getEnabledForSite());
+            self::assertSame($edit->fallbackUrl, $localized->fallbackUrl);
+            self::assertTrue($type->validateValue($token));
+        } finally {
+            $sites->setCurrentSite($primary);
+        }
+        $resolved = $type->element($type->normalizeValue($edit));
+        self::assertInstanceOf(SmartLink::class, $resolved);
+        self::assertFalse($resolved->trackAnalytics);
+        self::assertSame('Launch', $resolved->title);
+        self::assertSame($link->fallbackUrl, $resolved->fallbackUrl);
+    }
+
+    public function testSiteDeletionResolvesTheVariantCraftKeepsAfterResaving(): void
+    {
+        $link = $this->seedSmartLink(['title' => 'Original']);
+        $sites = Craft::$app->getSites();
+        $primary = $sites->getCurrentSite();
+        $de = $sites->getSiteByHandle('smartlinkDe');
+        $edit = $this->smartLinks->getSmartLinkById($link->id, $de->id);
+        $edit->title = 'Start';
+        self::assertTrue($this->smartLinks->saveSmartLink($edit));
+        $type = new SmartLinkType();
+        $token = $type->normalizeValue($link);
+        try {
+            $sites->setCurrentSite($de);
+            self::assertSame('Start', $type->linkLabel($token));
+            Craft::$app->getElements()->deleteElementForSite($edit);
+            $local = $this->smartLinks->getSmartLinkById($link->id, $de->id);
+            self::assertInstanceOf(SmartLink::class, $local);
+            self::assertSame('Original', $local->title);
+            self::assertSame($local->title, $type->linkLabel($token));
+        } finally {
+            $sites->setCurrentSite($primary);
+        }
+    }
+
+    public function testDeletionAndRestorationRefreshCachedSelectionsAndMisses(): void
+    {
+        $link = $this->seedSmartLink();
+        $type = new SmartLinkType();
+        $token = $type->normalizeValue($link);
+        self::assertFalse($type->isValueEmpty($token));
+        self::assertTrue($this->smartLinks->deleteSmartLink($link));
+        self::assertTrue($type->isValueEmpty($token));
+        [$sql] = SmartLinkQueryProbe::observe(static function() use ($type, $token): void {
+            self::assertSame('', $type->linkLabel($token));
+            self::assertSame('', $type->renderValue($token));
+            self::assertNull($type->element($token));
+        });
+        self::assertSame([], $sql);
+        self::assertTrue(Craft::$app->getElements()->restoreElement($link));
+        self::assertSame($link->title, $type->linkLabel($token));
+        self::assertTrue(Craft::$app->getElements()->deleteElement($link, true));
+        self::assertNull($type->element($token));
+    }
+
+    public function testRestoringAnAlreadyTrashedLinkReplacesAPreviouslyCachedMiss(): void
+    {
+        $link = $this->seedSmartLink();
+        $type = new SmartLinkType();
+        $token = $type->normalizeValue($link);
+        self::assertTrue($this->smartLinks->deleteSmartLink($link));
+        self::assertNull($type->element($token));
+        self::assertTrue(Craft::$app->getElements()->restoreElement($link));
+        self::assertTrue($type->validateValue($token));
+        self::assertFalse($type->isValueEmpty($token));
+    }
+
+    public function testRejectedAndCancelledEditsLeaveThePersistedLabelAvailable(): void
+    {
+        $link = $this->seedSmartLink(['title' => 'Original']);
+        $type = new SmartLinkType();
+        $token = $type->normalizeValue($link);
+        $original = $type->element($token);
+        $link->title = 'Rejected';
+        $link->fallbackUrl = 'ftp://example.com';
+        self::assertFalse($this->smartLinks->saveSmartLink($link));
+        self::assertSame($original, $type->element($token));
+        $link->fallbackUrl = 'https://example.com';
+        $link->on(SmartLink::EVENT_BEFORE_SAVE, static function(ModelEvent $event): void {
+            $event->isValid = false;
+        });
+        self::assertFalse($this->smartLinks->saveSmartLink($link));
+        self::assertSame('Original', $type->linkLabel($token));
+        self::assertSame($original, $type->element($token));
+    }
+
+    public function testResolutionInsideARolledBackTransactionDoesNotEscapeIt(): void
+    {
+        $link = $this->seedSmartLink(['title' => 'Original']);
+        $type = new SmartLinkType();
+        $token = $type->normalizeValue($link);
+        $transaction = Craft::$app->getDb()->beginTransaction();
+        try {
+            $link->title = 'Temporary';
+            self::assertTrue($this->smartLinks->saveSmartLink($link));
+            self::assertSame('Temporary', $type->linkLabel($token));
+        } finally {
+            $transaction->rollBack();
+        }
+        self::assertSame('Original', $this->smartLinks->getSmartLinkById($link->id, $link->siteId)->title);
+        self::assertSame('Original', $type->linkLabel($token));
     }
 }

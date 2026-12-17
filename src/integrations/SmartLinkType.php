@@ -10,10 +10,12 @@ namespace lindemannrock\smartlinkmanager\integrations;
 
 use Craft;
 use craft\base\ElementInterface;
+use craft\events\ElementEvent;
 use craft\fields\Link;
 use craft\fields\linktypes\BaseElementLinkType;
 use craft\helpers\Cp;
 use craft\helpers\Html;
+use craft\services\Elements;
 use GraphQL\Type\Definition\Type;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\gql\types\SmartLinkType as GqlSmartLinkType;
@@ -27,7 +29,7 @@ use lindemannrock\smartlinkmanager\SmartLinkManager;
 class SmartLinkType extends BaseElementLinkType
 {
     /**
-     * @var array<string, SmartLink|false>
+     * @var array<int|string, array<int, SmartLink|false>>
      */
     private static array $fetchedElements = [];
 
@@ -315,10 +317,14 @@ class SmartLinkType extends BaseElementLinkType
             return null;
         }
 
-        $cacheKey = sprintf('%s:%s', $elementId, $currentSiteId);
-        if (array_key_exists($cacheKey, self::$fetchedElements)) {
-            return self::$fetchedElements[$cacheKey] ?: null;
+        // References may contain leading zeros. Match Craft's numeric ID without
+        // casting oversized digit strings to PHP_INT_MAX.
+        $cacheId = ltrim($elementId, '0');
+        if (isset(self::$fetchedElements[$cacheId][$currentSiteId])) {
+            return self::$fetchedElements[$cacheId][$currentSiteId] ?: null;
         }
+
+        self::listenForElementChanges();
 
         $smartLink = SmartLink::find()
             ->id($elementId)
@@ -335,8 +341,40 @@ class SmartLinkType extends BaseElementLinkType
                 ->one();
         }
 
-        self::$fetchedElements[$cacheKey] = $smartLink instanceof SmartLink ? $smartLink : false;
+        self::$fetchedElements[$cacheId][$currentSiteId] = $smartLink instanceof SmartLink ? $smartLink : false;
+
+        // A lookup inside a transaction can see changes that are later rolled back.
+        $db = Craft::$app->getDb();
+        if ($db->getTransaction() !== null) {
+            $db->onAfterTransaction(static function() use ($cacheId, $currentSiteId): void {
+                unset(self::$fetchedElements[$cacheId][$currentSiteId]);
+                if (empty(self::$fetchedElements[$cacheId])) {
+                    unset(self::$fetchedElements[$cacheId]);
+                }
+            });
+        }
 
         return $smartLink;
+    }
+
+    private static function listenForElementChanges(): void
+    {
+        static $listening = false;
+        if ($listening) {
+            return;
+        }
+
+        $invalidate = static function(ElementEvent $event): void {
+            if ($event->element instanceof SmartLink) {
+                // Any requested site may have fallen back to the changed variant.
+                unset(self::$fetchedElements[$event->element->id]);
+            }
+        };
+        $elements = Craft::$app->getElements();
+        $elements->on(Elements::EVENT_AFTER_SAVE_ELEMENT, $invalidate);
+        $elements->on(Elements::EVENT_AFTER_DELETE_ELEMENT, $invalidate);
+        $elements->on(Elements::EVENT_AFTER_DELETE_FOR_SITE, $invalidate);
+        $elements->on(Elements::EVENT_AFTER_RESTORE_ELEMENT, $invalidate);
+        $listening = true;
     }
 }

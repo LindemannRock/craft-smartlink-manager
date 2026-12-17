@@ -135,6 +135,8 @@ When a Link field contains a SmartLink selection, the field value resolves to th
 <a href="{{ block.ctaLink.url }}">{{ block.ctaLink.label }}</a>
 ```
 
+Unless you set a custom label, the button uses the smart link’s title for the current site. If that site has no variant yet, the field can display a title from another site. After you save, delete or restore the smart link in the same request, read the field’s `element` or default `label` again to pick up the change.
+
 When you save a Link field, SmartLink Manager checks that the selected smart link exists on the site you're editing. A site ID stored with the selection doesn't override that check. Each valid reference takes one existence lookup, even if another field uses the same link.
 
 A disabled, scheduled or expired smart link can still pass validation. To hide the button until its destination is live, use Craft's status-aware URL check.

@@ -345,6 +345,12 @@ Use `{siteHandle}` for the most readable and portable troubleshooting path. Nume
 
 ---
 
+## Why does my Link field still show the old title?
+
+Check whether the [Link field](../feature-tour/integrations.md#craft-link-field-integration) has a custom label. Clear it to use the smart link’s title, then check the title on the site you’re viewing.
+
+If your code saves a smart link and renders a button in the same request, read `ctaLink.label` again after the save succeeds. A title or element you stored in a variable before the save still holds the earlier value. If you also changed the slug and already rendered the URL, reload the field value before reading its URL again.
+
 ## Why does my smart link list run a query for every row?
 
 A standard [smart link query](../developers/template-variables.md) loads localized destinations with the links. If your template looks up each link again inside a loop, read `link.title`, `link.description` and `link.fallbackUrl` directly from the results instead. Loading an image asset or an author can still trigger a separate query.
