@@ -116,6 +116,14 @@ CSV import preview and final persistence use the same resolution. Omitted, unmap
 
 ---
 
+## Why does the Interactions total differ from my analytics report?
+
+The **Interactions** column shows the running total for a smart link across all its sites. A report filtered to one site or date range can show fewer interactions. For example, two interactions on one site and one on another give the link a total of three on both sites.
+
+Reload the list to see new interactions. An open page doesn’t update automatically. Clearing all analytics deletes the records and resets the totals for every link across all sites. You don’t need to clear analytics to refresh the list.
+
+---
+
 ## Analytics Not Recording Clicks
 
 **Symptom:** Clicks happen but the analytics tab shows 0 clicks, or click counts don't increment.

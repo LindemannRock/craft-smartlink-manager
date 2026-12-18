@@ -10,6 +10,7 @@ namespace lindemannrock\smartlinkmanager\elements;
 
 use Craft;
 use craft\base\Element;
+use craft\db\Query;
 use craft\elements\actions\Delete;
 use craft\elements\actions\Duplicate;
 use craft\elements\actions\Restore;
@@ -30,6 +31,7 @@ use lindemannrock\smartlinkmanager\elements\db\SmartLinkRelationPlan;
 use lindemannrock\smartlinkmanager\records\SmartLinkContentRecord;
 use lindemannrock\smartlinkmanager\records\SmartLinkRecord;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
+use WeakMap;
 use yii\validators\RequiredValidator;
 use yii\validators\UrlValidator;
 
@@ -50,6 +52,9 @@ class SmartLink extends Element
     use LoggingTrait;
 
     private const DATE_FORMAT_PLUGIN_HANDLE = 'smartlink-manager';
+
+    /** @var WeakMap<ElementQueryInterface, true>|null */
+    private static ?WeakMap $interactionColumns = null;
 
     // Properties
     // =========================================================================
@@ -517,6 +522,48 @@ class SmartLink extends Element
                 'attribute' => 'id',
             ],
         ];
+    }
+
+    /**
+     * @inheritdoc
+     */
+    protected static function prepElementQueryForTableAttribute(ElementQueryInterface $elementQuery, string $attribute): void
+    {
+        parent::prepElementQueryForTableAttribute($elementQuery, $attribute);
+        if ($attribute === 'clicks' || $attribute === 'analytics') {
+            self::$interactionColumns ??= new WeakMap();
+            self::$interactionColumns[$elementQuery] = true;
+        }
+    }
+
+    /**
+     * @inheritdoc
+     */
+    protected static function indexElements(ElementQueryInterface $elementQuery, ?string $sourceKey): array
+    {
+        $showInteractions = isset(self::$interactionColumns[$elementQuery]);
+        unset(self::$interactionColumns[$elementQuery]);
+        $elements = parent::indexElements($elementQuery, $sourceKey);
+
+        // Craft caches index rows after column preparation. Traffic and analytics
+        // resets update the shared counter without invalidating those rows.
+        if ($showInteractions && $elements && ($elementQuery->queryCacheDuration ?? -1) >= 0) {
+            $hits = (new Query())
+                ->select(['hits', 'id'])
+                ->from(SmartLinkRecord::tableName())
+                ->where(['id' => array_column($elements, 'id')])
+                ->indexBy('id')
+                ->noCache()
+                ->column();
+
+            foreach ($elements as $element) {
+                if ($element instanceof self && isset($hits[$element->id])) {
+                    $element->hits = (int)$hits[$element->id];
+                }
+            }
+        }
+
+        return $elements;
     }
 
     /**
