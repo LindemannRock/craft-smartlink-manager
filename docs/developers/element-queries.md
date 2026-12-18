@@ -45,6 +45,8 @@ These parameters are in addition to all standard Craft element query parameters 
 
 By default, queries return enabled links for the current site. A link with no `postDate` qualifies immediately if it’s enabled and hasn’t expired. This also applies to existing CSV imports, so lists and counts can grow without any records changing.
 
+When you use `status(null)`, check `link.status` before showing a destination. Craft’s `link.enabled` flag is global, and `link.getEnabledForSite()` reads the site switch. Either can be off. For example, a disabled single-site link can have its site switch on while its global flag is off. Use `link.url` for a public link. It returns `null` while the link is disabled, pending or expired.
+
 Queries use the last second of the current minute as the cutoff. A post date at the cutoff qualifies, and an expiry at the cutoff excludes the link. Redirects check the current time, so they can differ from a list during the minute a link starts or expires.
 
 ```twig

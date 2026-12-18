@@ -6,13 +6,19 @@ Common issues encountered when setting up and using SmartLink Manager, with step
 
 Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
 
-## Smart Link Returns 404
+## A disabled link still opens its destination
 
-**Symptom:** Visiting `/go/{slug}` returns a 404 error.
+If you imported a CSV with `enabled=0` on a single-site installation, an older version could show the link as enabled and still redirect visitors. Update SmartLink Manager, then open the link on the affected site and check **Enabled**. If it’s already off, you don’t need to reimport or resave it. If an earlier edit turned it back on, switch it off and save.
+
+Test the public URL in a private window. You should reach the configured **404 Redirect URL**. A fresh request for the public QR image should return 404. If you still see an old page or image, check whether a browser or CDN is serving a cached copy.
+
+## A smart link redirects unexpectedly or returns 404
+
+**Symptom:** Visiting `/go/{slug}` takes you to the wrong page or returns a 404 error.
 
 **Quick checks:**
 
-1. **Is the smart link enabled?** Go to **SmartLink Manager** in the CP and confirm the link's status is **Enabled** (green). Disabled, pending, and expired links return 404.
+1. **Is the smart link enabled?** Go to **SmartLink Manager** in the CP and confirm the link's status is **Enabled** (green). Disabled, pending, and expired links send visitors to the configured `notFoundRedirectUrl`, which defaults to `/`.
 
 2. **Is the slug correct?** The URL segment must match the slug exactly. Check for typos, uppercase letters, or trailing slashes. Slugs are case-sensitive.
 

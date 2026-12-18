@@ -368,7 +368,7 @@ class AnalyticsSummaryService
                     'siteId' => (int)$row['siteId'],
                     'name' => $smartLink->title,
                     'slug' => $smartLink->slug,
-                    'enabled' => $smartLink->enabled,
+                    'enabled' => $smartLink->enabled && $smartLink->getEnabledForSite(),
                     'siteName' => $topLinkSite->name ?? '-',
                     'clicks' => (int) $row['clicks'],
                     'lastClick' => $lastClick,

@@ -284,8 +284,6 @@ class SmartLinkQuery extends ElementQuery
             'smartlinkmanager.qrLogoId',
             'smartlinkmanager.hits',
             'smartlinkmanager.metadata',
-            // Ensure we get the enabled status from elements_sites
-            'elements_sites.enabled',
         ]);
 
         // A wider outer row can change the database's sort of tied timestamps
@@ -305,9 +303,6 @@ class SmartLinkQuery extends ElementQuery
         if ($this->_smartLinkSlug !== null) {
             $this->subQuery->andWhere(Db::parseParam('smartlinkmanager.slug', $this->_smartLinkSlug));
         }
-
-        // Note: The enabled/disabled status is handled by Craft's ElementQuery
-        // through the elements_sites.enabled column, not smartlinkmanager.active
 
         if ($this->trackAnalytics !== null) {
             $this->subQuery->andWhere(Db::parseParam('smartlinkmanager.trackAnalytics', is_bool($this->trackAnalytics) ? (int)$this->trackAnalytics : $this->trackAnalytics));

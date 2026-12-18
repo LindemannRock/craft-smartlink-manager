@@ -349,7 +349,7 @@
             label: "Enabled"|t('smartlink-manager'),
             id: 'enabled',
             name: 'enabled',
-            on: smartLink.enabled
+            on: smartLink.enabled and smartLink.getEnabledForSite()
         }) }}
 
         {% if canViewAnalytics and craft.smartLinks.settings.enableAnalytics %}

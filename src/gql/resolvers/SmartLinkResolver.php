@@ -121,7 +121,7 @@ class SmartLinkResolver extends Resolver
             'windowsUrl' => $smartLink->windowsUrl,
             'macUrl' => $smartLink->macUrl,
             'status' => $smartLink->getStatus(),
-            'enabled' => $smartLink->enabled,
+            'enabled' => $smartLink->enabled && $smartLink->getEnabledForSite(),
             'trackAnalytics' => $smartLink->trackAnalytics,
             'hideTitle' => $smartLink->hideTitle,
             'hits' => $smartLink->hits,

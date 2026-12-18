@@ -1173,9 +1173,7 @@ class SmartLink extends Element
      */
     public function getStatus(): ?string
     {
-        // Check if enabled for the current site using Craft's built-in method
-        // This checks the elements_sites.enabled column
-        if ($this->enabled === false) {
+        if (!$this->enabled || !$this->getEnabledForSite()) {
             return self::STATUS_DISABLED;
         }
         

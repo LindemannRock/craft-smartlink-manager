@@ -11,8 +11,12 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
+use craft\db\Query;
+use craft\db\Table;
+use craft\services\Sites;
 use DateTime;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
+use lindemannrock\smartlinkmanager\gql\resolvers\SmartLinkResolver;
 use lindemannrock\smartlinkmanager\integrations\SmartLinkType;
 use lindemannrock\smartlinkmanager\tests\TestCase;
 
@@ -21,6 +25,83 @@ use lindemannrock\smartlinkmanager\tests\TestCase;
  */
 final class SmartLinkPublicationTest extends TestCase
 {
+    public function testDisabledLinkOnOneSupportedSiteRetainsGlobalSwitchUntilReenabled(): void
+    {
+        $sites = Craft::$app->getSites();
+        $this->applySettingsForTest(['enabledSites' => [$sites->getPrimarySite()->id]]);
+        // Limit the site inventory only. Craft still normalizes and persists both flags.
+        Craft::$app->set('sites', new class() extends Sites {
+            public function getAllSiteIds(?bool $withDisabled = null): array
+            {
+                return [$this->getPrimarySite()->id];
+            }
+        });
+        try {
+            $link = $this->seedSmartLink(['enabled' => false]);
+            $this->assertPublication($link, false, true);
+            $type = new SmartLinkType();
+            $value = $type->value($link);
+            self::assertTrue($type->validateValue($value));
+            self::assertNull($type->element($value)->getUrl());
+
+            $edit = SmartLink::find()->id($link->id)->status(null)->one();
+            $edit->setEnabledForSite(true);
+            self::assertTrue($this->smartLinks->saveSmartLink($edit));
+            $this->assertPublication($edit, true, true);
+            self::assertNotNull($type->element($value)->getUrl());
+
+            $edit->setEnabledForSite(false);
+            self::assertTrue($this->smartLinks->saveSmartLink($edit));
+            $this->assertPublication($edit, false, true);
+            self::assertNull($type->element($value)->getUrl());
+
+            self::assertTrue($this->smartLinks->deleteSmartLink($edit));
+            self::assertNull($type->element($value));
+            self::assertTrue(Craft::$app->getElements()->restoreElement($edit));
+            self::assertTrue($type->validateValue($value));
+            $this->assertPublication($edit, false, true);
+        } finally {
+            Craft::$app->set('sites', $sites);
+        }
+    }
+
+    public function testDisablingOneVariantPreservesGlobalEnablement(): void
+    {
+        $primary = Craft::$app->getSites()->getPrimarySite()->id;
+        $other = Craft::$app->getSites()->getSiteByHandle('smartlinkDe')->id;
+        $this->applySettingsForTest(['enabledSites' => [$primary, $other]]);
+        $link = $this->seedSmartLink();
+        $link->setEnabledForSite(false);
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->assertPublication($link, true, false);
+        $localized = SmartLink::find()->id($link->id)->siteId($other)->status(null)->one();
+        $this->assertPublication($localized, true, true);
+    }
+
+    private function assertPublication(SmartLink $link, bool $global, bool $local): void
+    {
+        $flags = (new Query())
+            ->select(['e.enabled', 'enabledForSite' => 's.enabled'])
+            ->from(['e' => Table::ELEMENTS])
+            ->innerJoin(['s' => Table::ELEMENTS_SITES], '[[s.elementId]] = [[e.id]]')
+            ->where(['e.id' => $link->id, 's.siteId' => $link->siteId])
+            ->one();
+        self::assertSame([$global, $local], [(bool)$flags['enabled'], (bool)$flags['enabledForSite']]);
+        $query = SmartLink::find()->siteId($link->siteId)->id($link->id)->status(null);
+        $live = $global && $local;
+        self::assertSame($live, (clone $query)->status('enabled')->exists());
+        $row = (clone $query)->asArray()->one();
+        self::assertSame([$global, $local], [(bool)$row['enabled'], (bool)$row['enabledForSite']]);
+        $partial = (clone $query)->select(['elements.id', 'elements_sites.siteId', 'elements.enabled', 'enabledForSite' => 'elements_sites.enabled']);
+        $full = $query->one();
+        self::assertSame($live, SmartLinkResolver::toArray($full)['enabled']);
+        foreach ([$full, $partial->one()] as $element) {
+            self::assertSame([$global, $local], [$element->enabled, $element->getEnabledForSite()]);
+            self::assertSame($live ? SmartLink::STATUS_ENABLED : SmartLink::STATUS_DISABLED, $element->getStatus());
+            self::assertSame($live, $element->getUrl() !== null);
+        }
+    }
+
     public function testEnabledQueryIncludesUnscheduledLinksUntilExpiry(): void
     {
         $past = new DateTime('-1 day');
