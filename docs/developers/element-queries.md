@@ -43,7 +43,9 @@ These parameters are in addition to all standard Craft element query parameters 
 
 ## Status Filtering
 
-Smart links support four statuses. Use the standard Craft `status` parameter:
+By default, queries return enabled links for the current site. A link with no `postDate` qualifies immediately if it’s enabled and hasn’t expired. This also applies to existing CSV imports, so lists and counts can grow without any records changing.
+
+Queries use the last second of the current minute as the cutoff. A post date at the cutoff qualifies, and an expiry at the cutoff excludes the link. Redirects check the current time, so they can differ from a list during the minute a link starts or expires.
 
 ```twig
 {# Only enabled links (live, not pending or expired) #}

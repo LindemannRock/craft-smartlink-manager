@@ -93,7 +93,7 @@ Smart links support four statuses, matching the standard Craft element lifecycle
 | **Pending** | Orange | `postDate` is set to a future date — not yet live |
 | **Expired** | Grey | `dateExpired` has passed — redirects return 404 |
 
-Set a `postDate` to schedule a link to go live in the future. Set a `dateExpired` to automatically retire it after a campaign ends.
+An enabled link with no post date is available immediately. Set a future `postDate` to schedule a launch, or set `dateExpired` to retire the link when a campaign ends. The expiry date still applies if the post date is empty.
 
 ## Image Attachments
 

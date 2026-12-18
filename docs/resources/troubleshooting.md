@@ -369,6 +369,8 @@ If saving a page with many [Link fields](../feature-tour/integrations.md#craft-l
 
 **Symptom:** `craft.smartLinks.all()` returns an empty array even though smart links exist in the CP.
 
+If you imported the links without a post date, leave that field empty. Enabled queries include undated links automatically. Check the site’s enabled switch and the expiry date before editing or re-importing any rows.
+
 **Quick checks:**
 
 1. **Default status filter** — by default, `craft.smartLinks.all()` only returns **enabled** smart links. If all your links are disabled, pending, or expired, the result will be empty. Use `.status(null)` to return all:

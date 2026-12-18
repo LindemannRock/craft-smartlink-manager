@@ -49,7 +49,7 @@ Click **Export CSV** to download your smart links as a single CSV with a timesta
 | `qrCodeFormat` | `png` or `svg` |
 | `qrLogoId` | Asset ID for the QR logo (empty if none) |
 | `hideTitle` | `1` or `0` |
-| `postDate` | Post date |
+| `postDate` | Optional publication date. Omit the column, leave it unmapped, or leave the cell blank to make an enabled, unexpired link available immediately. The saved date stays empty. |
 | `dateExpired` | Expiry date (empty if not set) |
 
 The export is also the canonical template for imports — export once, edit the rows, and re-import.
@@ -87,6 +87,8 @@ Confirm to create the smart links. A summary shows how many were imported and ho
 To target a specific site, map a `siteId` or `siteHandle` column; if both are present, `siteHandle` wins. If neither is mapped, links are created on the current site.
 
 To create the same slug on more than one site, include one row per site with the same `slug` and different `siteId`/`siteHandle` values — the importer attaches each as a site variant of the same link.
+
+The first valid row for a slug sets the publication and expiry dates for all its sites. For example, if that row has no `postDate`, a date on a later translation won’t schedule the link. Each site still has its own enabled switch.
 
 Rows are also permission-checked per site — see the "Site must be importable" rule below and [Permissions → Multisite](../developers/permissions.md#multisite-the-native-editsite-permission).
 

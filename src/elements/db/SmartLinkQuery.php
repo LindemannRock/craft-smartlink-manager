@@ -238,7 +238,7 @@ class SmartLinkQuery extends ElementQuery
             SmartLink::STATUS_ENABLED => [
                 'and',
                 ['elements.enabled' => true, 'elements_sites.enabled' => true],
-                ['<=', 'smartlinkmanager.postDate', $currentTimeDb],
+                ['or', ['smartlinkmanager.postDate' => null], ['<=', 'smartlinkmanager.postDate', $currentTimeDb]],
                 ['or', ['smartlinkmanager.dateExpired' => null], ['>', 'smartlinkmanager.dateExpired', $currentTimeDb]],
             ],
             SmartLink::STATUS_PENDING => [
