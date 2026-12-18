@@ -107,20 +107,26 @@ If `smartlinkBaseUrl` uses `{siteHandle}`, `{siteId}`, or `{siteUid}`, the helpe
 
 ### Eager Loading
 
-Use Craft's standard eager loading to reduce queries when rendering lists:
+If a list shows the image filename and author for every link, ask for both when you build the query. Start with `active()` for enabled links or `find()` to choose your own filters.
 
 ```twig
-{% set links = craft.smartLinks
-    .with(['image'])
-    .active()
+{% set links = craft.smartLinks.active()
+    .with(['image', 'author'])
     .all() %}
 
 {% for link in links %}
-    {% if link.image %}
-        <img src="{{ link.image.url }}" alt="{{ link.title }}">
-    {% endif %}
+    {% if link.image %}{{ link.image.filename }}{% endif %}
+    {% if link.author %}{{ link.author.fullName }}{% endif %}
 {% endfor %}
 ```
+
+In PHP, use `SmartLink::find()->with(['image', 'author'])->all()`. Each link still returns a single Asset or User through `getImage()` and `getAuthor()`. If the related element is unavailable, the getter returns `null`.
+
+Request just `.with(['image'])` or `.with(['author'])` if you only display one of them. Craft groups links by site, so a list spanning several sites can require several batches. Loading an image record does not download the file or generate a transform.
+
+These two shortcuts support plain handles. Aliases, nested paths, counts and custom criteria do not preload these getters. The image lookup uses the current site, just like a regular image lookup. If you switch sites or another process updates a user or image, run the query again for fresh values.
+
+Omit `with()` when you only need link titles or URLs. Without an explicit request, each link looks up a relation on first access and reuses the result.
 
 ## Standard Craft Parameters
 

@@ -40,6 +40,7 @@ use lindemannrock\base\helpers\CpNavHelper;
 use lindemannrock\base\helpers\PluginHelper;
 use lindemannrock\logginglibrary\LoggingLibrary;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
+use lindemannrock\smartlinkmanager\elements\db\SmartLinkRelationPlan;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\fields\SmartLinkField;
 use lindemannrock\smartlinkmanager\gql\queries\SmartLinkQuery;
@@ -323,6 +324,8 @@ class SmartLinkManager extends Plugin
      */
     private function installEventListeners(): void
     {
+        Event::on(Elements::class, Elements::EVENT_BEFORE_EAGER_LOAD_ELEMENTS, SmartLinkRelationPlan::load(...));
+
         Event::on(
             Elements::class,
             Elements::EVENT_AFTER_SAVE_ELEMENT,

@@ -57,7 +57,7 @@ final class SmartLinkQueryProbe extends Command
     protected function internalExecute($rawSql)
     {
         $sql = strtolower(str_replace(['`', '"'], '', $this->getSql()));
-        if (str_contains($sql, 'smartlinkmanager') || preg_match('/^\s*(insert|update|delete|replace)\b/', $sql)) {
+        if (str_contains($sql, 'smartlinkmanager') || str_contains($sql, 'join users ') || str_contains($sql, 'join assets ') || preg_match('/^\s*(insert|update|delete|replace)\b/', $sql)) {
             self::$queries[] = $sql;
         }
         parent::internalExecute($rawSql);

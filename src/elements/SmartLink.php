@@ -14,6 +14,7 @@ use craft\elements\actions\Delete;
 use craft\elements\actions\Duplicate;
 use craft\elements\actions\Restore;
 use craft\elements\actions\SetStatus;
+use craft\elements\db\EagerLoadPlan;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\DateTimeHelper;
@@ -25,6 +26,7 @@ use lindemannrock\base\helpers\DateFormatHelper;
 use lindemannrock\base\helpers\SlugHandleHelper;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
 use lindemannrock\smartlinkmanager\elements\db\SmartLinkQuery;
+use lindemannrock\smartlinkmanager\elements\db\SmartLinkRelationPlan;
 use lindemannrock\smartlinkmanager\records\SmartLinkContentRecord;
 use lindemannrock\smartlinkmanager\records\SmartLinkRecord;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
@@ -34,6 +36,8 @@ use yii\validators\UrlValidator;
 /**
  * SmartLink element
  *
+ * @property-read User|null $author
+ * @property-read \craft\elements\Asset|null $image
  * @property-read string $redirectUrl
  * @property-read string $qrCodeUrl
  * @property-read array $analyticsData
@@ -191,6 +195,42 @@ class SmartLink extends Element
      * @var \craft\elements\Asset|false|null Cached image (false = looked up but null)
      */
     private \craft\elements\Asset|false|null $_image = null;
+
+    /** @var array<string, int|null> IDs tracked only for explicitly requested snapshots. */
+    private array $eagerRelationIds = [];
+
+    /**
+     * @inheritdoc
+     */
+    public function setEagerLoadedElements(string $handle, array $elements, EagerLoadPlan $plan): void
+    {
+        if (!$plan instanceof SmartLinkRelationPlan) {
+            parent::setEagerLoadedElements($handle, $elements, $plan);
+            return;
+        }
+
+        if ($handle === 'author') {
+            $this->eagerRelationIds['author'] = $this->authorId;
+            $this->_author = $elements[0] ?? false;
+        } elseif ($handle === 'image') {
+            $this->eagerRelationIds['image'] = $this->imageId;
+            $this->_image = $elements[0] ?? false;
+        }
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function __clone()
+    {
+        parent::__clone();
+        if (array_key_exists('author', $this->eagerRelationIds)) {
+            $this->_author = null;
+        }
+        if (array_key_exists('image', $this->eagerRelationIds)) {
+            $this->_image = null;
+        }
+    }
 
     // Public Methods
     // =========================================================================
@@ -563,6 +603,10 @@ class SmartLink extends Element
      */
     public function getAuthor(): ?User
     {
+        if (array_key_exists('author', $this->eagerRelationIds) && $this->eagerRelationIds['author'] !== $this->authorId) {
+            $this->eagerRelationIds['author'] = $this->authorId;
+            $this->_author = null;
+        }
         if ($this->_author === null) {
             $this->_author = $this->authorId
                 ? (User::find()->id($this->authorId)->one() ?? false)
@@ -579,6 +623,10 @@ class SmartLink extends Element
      */
     public function getImage(): ?\craft\elements\Asset
     {
+        if (array_key_exists('image', $this->eagerRelationIds) && $this->eagerRelationIds['image'] !== $this->imageId) {
+            $this->eagerRelationIds['image'] = $this->imageId;
+            $this->_image = null;
+        }
         if ($this->_image === null) {
             $this->_image = $this->imageId
                 ? (\craft\elements\Asset::find()->id($this->imageId)->one() ?? false)
