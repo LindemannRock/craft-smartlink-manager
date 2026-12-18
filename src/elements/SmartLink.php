@@ -19,6 +19,7 @@ use craft\elements\db\EagerLoadPlan;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
 use craft\helpers\DateTimeHelper;
+use craft\helpers\ElementHelper;
 use craft\helpers\Html;
 use craft\models\FieldLayout;
 use craft\validators\UniqueValidator;
@@ -729,7 +730,12 @@ class SmartLink extends Element
     
     /** @var array|null Query projection for this construction only. */
     private ?array $siteContentProjection = null;
-    private bool $initialized = false;
+
+    /** @var bool|null Global switch at hydration or last successful propagation. Null during construction. */
+    private ?bool $savedEnabled = null;
+
+    /** @var array<int, false>|null Siblings that must be saved off before a global enable can commit. */
+    private ?array $pendingSiteDisables = null;
 
     /**
      * @inheritdoc
@@ -739,7 +745,7 @@ class SmartLink extends Element
         $this->siteContentProjection = $config['_smartLinkContent'] ?? null;
         unset($config['_smartLinkContent']);
         parent::__construct($config);
-        $this->initialized = true;
+        $this->savedEnabled = $this->enabled;
     }
 
     /**
@@ -747,13 +753,20 @@ class SmartLink extends Element
      */
     public function setEnabledForSite(array|bool $enabledForSite): void
     {
-        // Craft stores a single-site disable as global off, site on. Only an explicit
-        // edit of that normalized state should reopen it. Hydration sets both flags
-        // during construction and Craft normalizes a disable from a false site flag.
-        if ($this->initialized && !$this->enabled && is_bool($enabledForSite)
-            && $this->getEnabledForSite() && count($this->getSupportedSites()) === 1) {
-            $this->enabled = $enabledForSite;
-            return;
+        if ($this->savedEnabled !== null && !$this->enabled) {
+            $singleSite = count($this->getSupportedSites()) === 1;
+            // Craft normalizes a single-site disable by turning the local flag back on.
+            if ($singleSite && is_bool($enabledForSite) && $this->getEnabledForSite()) {
+                $this->enabled = $enabledForSite;
+                return;
+            }
+
+            // Only an explicit request for the current variant can reopen it.
+            // New propagation clones have no site settings yet.
+            $requested = is_array($enabledForSite) ? ($enabledForSite[$this->siteId] ?? false) : $enabledForSite;
+            if (!$singleSite && $this->siteSettingsId && $requested) {
+                $this->enabled = true;
+            }
         }
 
         parent::setEnabledForSite($enabledForSite);
@@ -1421,10 +1434,10 @@ class SmartLink extends Element
             $this->slug = self::$_generatedSlug;
         }
 
-        // With multiple supported sites SmartLinks use the individual site switches.
-        // With one, Craft uses the global switch for SetStatus and normalized saves.
-        if (!$this->enabled && count($this->getSupportedSites()) > 1) {
-            $this->enabled = true;
+        // During propagateAll Craft copies a local switch onto a clone before
+        // marking it as propagating. Always inherit the source's global switch.
+        if ($this->propagatingFrom) {
+            $this->enabled = $this->propagatingFrom->enabled;
         }
 
         // Don't save QR settings that match global defaults - only save custom values
@@ -1532,9 +1545,31 @@ class SmartLink extends Element
             }
         }
 
+        if ($this->propagatingFrom instanceof self) {
+            if ($this->propagatingFrom->pendingSiteDisables !== null && !$this->getEnabledForSite()) {
+                unset($this->propagatingFrom->pendingSiteDisables[$this->siteId]);
+            }
+        } elseif (!$isNew && $this->enabled && $this->wasGloballyDisabled()) {
+            $siblings = array_fill_keys($this->getSupportedSites(), false);
+            unset($siblings[$this->siteId]);
+            if ($siblings) {
+                $this->pendingSiteDisables = $siblings;
+                parent::setEnabledForSite([$this->siteId => $this->getEnabledForSite()] + $siblings);
+            }
+        }
+
         parent::afterSave($isNew);
     }
     
+    private function wasGloballyDisabled(): bool
+    {
+        // Prefer Craft's comparison with storage. Queue and synchronous resaves
+        // skip tracking, and can set the switch on either side of the resaving flag.
+        return ElementHelper::shouldTrackChanges($this)
+            ? in_array('enabled', $this->getDirtyAttributes(), true)
+            : $this->savedEnabled === false;
+    }
+
     /**
      * @inheritdoc
      */
@@ -1583,7 +1618,19 @@ class SmartLink extends Element
      */
     public function afterPropagate(bool $isNew): void
     {
+        if ($this->pendingSiteDisables !== null) {
+            // Never replay the one-save overrides if this instance is reused.
+            parent::setEnabledForSite($this->getEnabledForSite());
+            $pending = $this->pendingSiteDisables;
+            $this->pendingSiteDisables = null;
+            if ($pending) {
+                // Craft rolls back and returns false, including for propagate: false.
+                throw new \yii\base\InvalidConfigException('Re-enabling a SmartLink requires propagation to all supported sites.');
+            }
+        }
+
         parent::afterPropagate($isNew);
+        $this->savedEnabled = $this->enabled;
         
         // Clear the generated slug after propagation is complete
         if ($isNew && $this->duplicateOf) {

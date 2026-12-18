@@ -12,6 +12,8 @@ On a single-site installation, an older version could report “Statuses updated
 
 If you imported a CSV with `enabled=0` on a single-site installation, an older version could show the link as enabled and still redirect visitors. Update SmartLink Manager, then open the link on the affected site and check **Enabled**. If it’s already off, you don’t need to reimport or resave it. If an earlier edit turned it back on, switch it off and save.
 
+Did you add a second Craft site? In older versions, editing or resaving a paused link after adding a site could make it live on another site. Update SmartLink Manager, then use the site switcher to check the link on **each site**. Turn **Enabled** off and save wherever the campaign should stay paused. The update prevents future accidental activation, but it can’t tell which sites you intended to enable in the past.
+
 Test the public URL in a private window. You should reach the configured **404 Redirect URL**. A fresh request for the public QR image should return 404. If you still see an old page or image, check whether a browser or CDN is serving a cached copy.
 
 ## A smart link redirects unexpectedly or returns 404

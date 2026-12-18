@@ -14,6 +14,11 @@ use Craft;
 use craft\db\Query;
 use craft\db\Table;
 use craft\elements\actions\SetStatus;
+use craft\events\MultiElementActionEvent;
+use craft\helpers\Queue as QueueHelper;
+use craft\queue\jobs\ResaveElements;
+use craft\queue\Queue;
+use craft\services\Elements;
 use craft\services\Sites;
 use DateTime;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
@@ -66,22 +71,202 @@ final class SmartLinkPublicationTest extends TestCase
 
     public function testOneSiteLinkCanBeReenabledAfterAddingASite(): void
     {
+        [$link, $other, $third] = $this->expandedLink();
+        $link->setEnabledForSite(true);
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->assertPublication($link, true, true);
+        $this->assertPublication($other, true, false);
+        $this->assertPublication($third, true, false);
+
+        $this->changeStatus([$other], true);
+        $link->title = 'Edited again';
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->assertPublication($other, true, true);
+        $this->assertPublication($third, true, false);
+    }
+
+    public function testEditingAPausedLinkAfterExpansionKeepsAllSitesUnavailable(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $link->title = 'Still paused';
+        $link->setEnabledForSite(false);
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->assertPublication($link, false, false);
+        $this->assertPublication($other, false, true);
+        $this->assertPublication($third, false, true);
+
+        $link->setEnabledForSite(true);
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->assertPublication($link, true, true);
+        $this->assertPublication($other, true, false);
+        $this->assertPublication($third, true, false);
+    }
+
+    public function testResavingAfterSiteExpansionPreservesTheGlobalSwitch(): void
+    {
+        $variants = $this->expandedLink();
+        $link = $variants[0];
+        Craft::$app->getElements()->resaveElements(SmartLink::find()->siteId($link->siteId)->id($link->id)->status(null));
+        foreach ($variants as $variant) {
+            $this->assertPublication($variant, false, true);
+        }
+    }
+
+    public function testQueuedResaveCanReopenOnlyTheOriginalSite(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $this->queueResave($link);
+        foreach ([$link, $other, $third] as $variant) {
+            $this->assertPublication($variant, false, true);
+        }
+
+        $this->queueResave($link, true);
+        $this->assertPublication($link, true, true);
+        $this->assertPublication($other, true, false);
+        $this->assertPublication($third, true, false);
+    }
+
+    public function testQueuedResavesPreserveIndependentSwitchesAfterEnablingANewSite(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $this->queueResave($other, true);
+        $this->assertPublication($other, true, true);
+        $this->assertPublication($link, true, false);
+        $this->assertPublication($third, true, false);
+
+        foreach ([true, true, false, false] as $enabled) {
+            $this->queueResave($third, $enabled);
+            $this->assertPublication($link, true, false);
+            $this->assertPublication($other, true, true);
+            $this->assertPublication($third, true, $enabled);
+        }
+    }
+
+    private function queueResave(SmartLink $link, ?bool $enabled = null): void
+    {
+        $queue = Craft::$app->getQueue();
+        self::assertInstanceOf(Queue::class, $queue);
+        $job = new ResaveElements([
+            'elementType' => SmartLink::class,
+            'criteria' => ['id' => $link->id, 'siteId' => $link->siteId, 'status' => null],
+        ]);
+        if ($enabled !== null) {
+            $job->set = 'enabledForSite';
+            $job->to = $enabled ? 'fn() => true' : 'fn() => false';
+        }
+
+        $id = QueueHelper::push($job);
+        self::assertNotNull($id);
+        try {
+            self::assertTrue($queue->executeJob($id));
+            self::assertFalse($queue->isFailed($id));
+        } finally {
+            $queue->release($id);
+        }
+    }
+
+    public function testSynchronousResaveCanReopenAndDisableOneSite(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $elements = Craft::$app->getElements();
+        foreach ([true, false] as $enabled) {
+            $query = SmartLink::find()->siteId($third->siteId)->id($third->id)->status(null);
+            $setSwitch = static function(MultiElementActionEvent $event) use ($query, $enabled) {
+                if ($event->query === $query) {
+                    $event->element->setEnabledForSite([$event->element->siteId => $enabled]);
+                }
+            };
+            $elements->on(Elements::EVENT_BEFORE_RESAVE_ELEMENT, $setSwitch);
+            try {
+                $elements->resaveElements($query);
+            } finally {
+                $elements->off(Elements::EVENT_BEFORE_RESAVE_ELEMENT, $setSwitch);
+            }
+            $this->assertPublication($third, true, $enabled);
+            $this->assertPublication($link, true, false);
+            $this->assertPublication($other, true, false);
+        }
+    }
+
+    public function testBulkEnableAfterExpansionOnlyOpensTheSelectedVariant(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $live = $this->seedSmartLink(['siteId' => $other->siteId]);
+        foreach ([true, true, false, false] as $enabled) {
+            $this->changeStatus([$other, $live], $enabled);
+            $this->assertPublication($other, true, $enabled);
+            $this->assertPublication($live, true, $enabled);
+            $this->assertPublication($link, true, false);
+            $this->assertPublication($third, true, false);
+        }
+        $this->changeStatus([$third], true);
+        $this->assertPublication($link, true, false);
+        $this->assertPublication($other, true, false);
+        $this->assertPublication($third, true, true);
+    }
+
+    public function testExplicitSiteMapCanReopenTheCurrentSiteAfterExpansion(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $third->setEnabledForSite([$third->siteId => true]);
+        self::assertTrue(Craft::$app->getElements()->saveElement($third));
+        $this->assertPublication($third, true, true);
+        $this->assertPublication($link, true, false);
+        $this->assertPublication($other, true, false);
+    }
+
+    public function testReopeningWithoutPropagationCannotPublishSiblings(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $originalTitle = $link->title;
+        $link->title = 'Retry publication';
+        $link->setEnabledForSite(true);
+        self::assertFalse(Craft::$app->getElements()->saveElement($link, propagate: false));
+        $query = SmartLink::find()->siteId($link->siteId)->id($link->id)->status(null);
+        self::assertSame($originalTitle, (clone $query)->one()->title);
+        self::assertNull($link->getEnabledForSite($other->siteId));
+        foreach ([$link, $other, $third] as $variant) {
+            $this->assertPublication($variant, false, true);
+        }
+
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        self::assertSame($link->title, $query->one()->title);
+        $this->assertPublication($link, true, true);
+        $this->assertPublication($other, true, false);
+        $this->assertPublication($third, true, false);
+
+        $this->changeStatus([$other], true);
+        $link->description = 'Updated after retry';
+        self::assertTrue(Craft::$app->getElements()->saveElement($link, propagate: false));
+        $this->assertPublication($link, true, true);
+        $this->assertPublication($other, true, true);
+        $this->assertPublication($third, true, false);
+    }
+
+    /** @return array{SmartLink, SmartLink, SmartLink} */
+    private function expandedLink(): array
+    {
         $id = null;
         $this->withOneSite(function() use (&$id) {
-            $id = $this->seedSmartLink(['enabled' => false])->id;
+            $link = $this->seedSmartLink(['enabled' => false]);
+            $this->assertPublication($link, false, true);
+            $id = $link->id;
         });
 
         $sites = Craft::$app->getSites();
         $primary = $sites->getPrimarySite()->id;
         $other = $sites->getSiteByHandle('smartlinkDe')->id;
-        $this->applySettingsForTest(['enabledSites' => [$primary, $other]]);
+        $third = $sites->getSiteByHandle('smartlinkFr')->id;
+        $this->applySettingsForTest(['enabledSites' => [$primary, $other, $third]]);
         $query = SmartLink::find()->siteId($primary)->id($id)->status(null);
-        Craft::$app->getElements()->propagateElements(clone $query, [$other]);
-        $link = $query->one();
-        $this->assertPublication($link, false, true);
-        $link->setEnabledForSite(true);
-        self::assertTrue($this->smartLinks->saveSmartLink($link));
-        $this->assertPublication($link, true, true);
+        Craft::$app->getElements()->propagateElements(clone $query, [$other, $third]);
+        $variants = [];
+        foreach ([$primary, $other, $third] as $siteId) {
+            $variant = (clone $query)->siteId($siteId)->one();
+            $this->assertPublication($variant, false, true);
+            $variants[] = $variant;
+        }
+        return $variants;
     }
 
     public function testBulkChangesOnlyAffectTheSelectedSite(): void

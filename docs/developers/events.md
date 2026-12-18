@@ -81,3 +81,9 @@ If your module changes a SmartLink in a Craft save listener, check the return va
 By default, the service validates the submitted values first. Invalid submissions stop before Craft calls your save listener. Ordinary saves reuse that validation. When a field layout contains custom fields or a validation or before-save listener is registered, Craft validates again during the save. Keep validation handlers safe to run more than once.
 
 Passing `runValidation: false` skips the initial check only. Craft still validates the element during the save.
+
+## Re-enabling a smart link on one site
+
+If a link was paused before a second site was added, load it with `status(null)` on the site you want to enable. Call `$smartLink->setEnabledForSite(true)` and save with `SmartLinksService::saveSmartLink()` or Craft’s default `saveElement()`. Only that site turns on. The same rule applies when a queued resave or a before-resave listener sets `enabledForSite` to `true`. A maintenance resave that leaves the switch alone keeps the link paused.
+
+That first Enable needs propagation so Craft can keep the other sites off in the same transaction. If you pass `propagate: false` to `saveElement()`, Craft rolls back the save and returns `false`. Retry with the same element and normal propagation, then check the return value. Once the link is globally enabled, changing one site’s switch leaves the other sites’ switches alone.
