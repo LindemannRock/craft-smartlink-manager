@@ -11,6 +11,7 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
+use craft\console\Request;
 use craft\db\Query;
 use craft\db\Table;
 use craft\elements\actions\SetStatus;
@@ -20,10 +21,13 @@ use craft\queue\jobs\ResaveElements;
 use craft\queue\Queue;
 use craft\services\Elements;
 use craft\services\Sites;
+use craft\web\Response;
 use DateTime;
+use lindemannrock\smartlinkmanager\controllers\ImportExportController;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\gql\resolvers\SmartLinkResolver;
 use lindemannrock\smartlinkmanager\integrations\SmartLinkType;
+use lindemannrock\smartlinkmanager\SmartLinkManager;
 use lindemannrock\smartlinkmanager\tests\TestCase;
 
 /**
@@ -382,6 +386,69 @@ final class SmartLinkPublicationTest extends TestCase
             self::assertSame([$global, $local], [$element->enabled, $element->getEnabledForSite()]);
             self::assertSame($live ? SmartLink::STATUS_ENABLED : SmartLink::STATUS_DISABLED, $element->getStatus());
             self::assertSame($live, $element->getUrl() !== null);
+        }
+    }
+
+    public function testCsvExportsBothSwitchesIndependentlyOfPublicationDates(): void
+    {
+        $this->withOneSite(function() {
+            $expected = [];
+            foreach ([true, false] as $enabled) {
+                foreach ([[], ['postDate' => new DateTime('-1 day')], ['postDate' => new DateTime('+1 day')], ['dateExpired' => new DateTime('-1 day')]] as $dates) {
+                    $link = $this->seedSmartLink(['enabled' => $enabled] + $dates);
+                    $saved = SmartLink::find()->id($link->id)->status(null)->one();
+                    self::assertSame([$enabled, true], [$saved->enabled, $saved->getEnabledForSite()]);
+                    $expected[$link->slug][$link->siteId] = $enabled ? '1' : '0';
+                }
+            }
+            self::assertEquals($expected, $this->exportedSwitches());
+        });
+    }
+
+    public function testCsvExportsOnlyTheReopenedVariantAsEnabledAfterSiteExpansion(): void
+    {
+        [$link, $other, $third] = $this->expandedLink();
+        $expected = [$link->siteId => '0', $other->siteId => '0', $third->siteId => '0'];
+        self::assertEquals($expected, $this->exportedSwitches()[$link->slug]);
+
+        $this->changeStatus([$other], true);
+        $expected[$other->siteId] = '1';
+        self::assertEquals($expected, $this->exportedSwitches()[$link->slug]);
+    }
+
+    /** @return array<string, array<int, string>> */
+    private function exportedSwitches(): array
+    {
+        $user = Craft::$app->getUser();
+        $identity = $user->getIdentity();
+        $request = Craft::$app->getRequest();
+        $response = Craft::$app->getResponse();
+        $stream = fopen('php://memory', 'w+');
+        try {
+            $user->setIdentity(Craft::$app->getUsers()->getUserByUsernameOrEmail('fixture-admin'));
+            Craft::$app->set('request', new class() extends Request {
+                public function getIsPost(): bool
+                {
+                    return true;
+                }
+            });
+            Craft::$app->set('response', new Response());
+            $controller = new ImportExportController('import-export', SmartLinkManager::$plugin);
+            fwrite($stream, $controller->actionExport()->content);
+            rewind($stream);
+            $headers = fgetcsv($stream, escape: '\\');
+            $switches = [];
+            while (($values = fgetcsv($stream, escape: '\\')) !== false) {
+                $row = array_combine($headers, $values);
+                self::assertArrayNotHasKey($row['siteId'], $switches[$row['slug']] ?? []);
+                $switches[$row['slug']][(int)$row['siteId']] = $row['enabled'];
+            }
+            return $switches;
+        } finally {
+            fclose($stream);
+            Craft::$app->set('request', $request);
+            Craft::$app->set('response', $response);
+            $user->setIdentity($identity);
         }
     }
 

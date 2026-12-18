@@ -7,7 +7,7 @@ Move smart links in bulk using CSV. Export your whole library to edit offline or
 - **Bulk setup** — create dozens or hundreds of links at once from a spreadsheet instead of one at a time.
 - **Migrations** — bring links over from another tool by mapping its CSV columns to smart link fields.
 - **Backups** — export your whole library to a single timestamped CSV you can archive or edit offline.
-- **Round-tripping** — export, edit the rows in a spreadsheet, and re-import to update in bulk.
+- **Round-tripping** — export links to a spreadsheet and give each copy a new slug before importing it. Existing slugs are skipped.
 
 ## Access
 
@@ -21,7 +21,7 @@ Go to **SmartLink Manager → Import/Export**. The page shows up to three sectio
 
 ## Exporting
 
-Click **Export CSV** to download your smart links as a single CSV with a timestamped filename. The export covers every site that is enabled for the plugin *and* that you have edit access to (Craft's native "Edit site" permission) — on multi-site installs, links on sites you can't edit are left out. If no sites qualify, the page shows "No smart links to export." The file contains one column per smart link field:
+Click **Export All Smart Links as CSV** to download your smart links as a single CSV with a timestamped filename. The export covers every site that is enabled for the plugin *and* that you have edit access to (Craft's native "Edit site" permission) — on multi-site installs, links on sites you can't edit are left out. If no sites qualify, the page shows "No smart links to export." The file contains one column per smart link field:
 
 | Column | Description |
 |--------|-------------|
@@ -37,7 +37,7 @@ Click **Export CSV** to download your smart links as a single CSV with a timesta
 | `fallbackUrl` | URL used when no platform-specific URL matches |
 | `imageId` | Asset ID for the link's image (empty if none) |
 | `imageSize` | Image display size (e.g. `xl`) |
-| `enabled` | `1` or `0` |
+| `enabled` | `1` when the link is enabled both globally and on this site. If either switch is off, the row contains `0`. |
 | `siteId` | Numeric site ID |
 | `siteHandle` | Site handle (e.g. `default`) |
 | `trackAnalytics` | `1` or `0` |
@@ -52,7 +52,9 @@ Click **Export CSV** to download your smart links as a single CSV with a timesta
 | `postDate` | Optional publication date. Omit the column, leave it unmapped, or leave the cell blank to make an enabled, unexpired link available immediately. The saved date stays empty. |
 | `dateExpired` | Expiry date (empty if not set) |
 
-The export is also the canonical template for imports — export once, edit the rows, and re-import.
+A scheduled or expired link can still have `enabled=1`. Its publication and expiry dates control when visitors can use it. Keep both date columns mapped when you import a copy so it follows the same schedule.
+
+To keep a link paused, map the `enabled` column and check for `0` on each site that should stay off. If you omit the column or leave it unmapped, new links default to enabled.
 
 ## Importing
 

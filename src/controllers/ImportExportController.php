@@ -140,7 +140,7 @@ class ImportExportController extends Controller
                 'fallbackUrl' => $smartLink->fallbackUrl,
                 'imageId' => $smartLink->imageId,
                 'imageSize' => $smartLink->imageSize,
-                'enabled' => $smartLink->getEnabledForSite($smartLink->siteId) ? '1' : '0',
+                'enabled' => $smartLink->enabled && $smartLink->getEnabledForSite() ? '1' : '0',
                 'siteId' => $smartLink->siteId,
                 'siteHandle' => $site?->handle,
                 'trackAnalytics' => $smartLink->trackAnalytics ? '1' : '0',

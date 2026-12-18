@@ -16,6 +16,12 @@ Did you add a second Craft site? In older versions, editing or resaving a paused
 
 Test the public URL in a private window. You should reach the configured **404 Redirect URL**. A fresh request for the public QR image should return 404. If you still see an old page or image, check whether a browser or CDN is serving a cached copy.
 
+## Why did a paused link go live after a CSV import?
+
+An older export could contain `enabled=1` for a globally disabled link. Update SmartLink Manager and export a fresh file, or set `enabled` to `0` in each affected row of your saved CSV. Map that column during [import](../feature-tour/import-export.md#importing).
+
+If you already imported the copy, open it on each affected site, switch **Enabled** off and save. Importing the same slug again skips the existing link.
+
 ## A smart link redirects unexpectedly or returns 404
 
 **Symptom:** Visiting `/go/{slug}` takes you to the wrong page or returns a 404 error.
