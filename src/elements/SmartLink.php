@@ -729,6 +729,7 @@ class SmartLink extends Element
     
     /** @var array|null Query projection for this construction only. */
     private ?array $siteContentProjection = null;
+    private bool $initialized = false;
 
     /**
      * @inheritdoc
@@ -738,6 +739,24 @@ class SmartLink extends Element
         $this->siteContentProjection = $config['_smartLinkContent'] ?? null;
         unset($config['_smartLinkContent']);
         parent::__construct($config);
+        $this->initialized = true;
+    }
+
+    /**
+     * @inheritdoc
+     */
+    public function setEnabledForSite(array|bool $enabledForSite): void
+    {
+        // Craft stores a single-site disable as global off, site on. Only an explicit
+        // edit of that normalized state should reopen it. Hydration sets both flags
+        // during construction and Craft normalizes a disable from a false site flag.
+        if ($this->initialized && !$this->enabled && is_bool($enabledForSite)
+            && $this->getEnabledForSite() && count($this->getSupportedSites()) === 1) {
+            $this->enabled = $enabledForSite;
+            return;
+        }
+
+        parent::setEnabledForSite($enabledForSite);
     }
 
     /**
@@ -1402,11 +1421,11 @@ class SmartLink extends Element
             $this->slug = self::$_generatedSlug;
         }
 
-        // CRITICAL: Always set elements.enabled = true for SmartLinks
-        // We use per-site enabling (elements_sites.enabled), not global enabling
-        // Craft's default behavior sets elements.enabled=false when ANY site is disabled,
-        // which breaks our queries that check "elements.enabled AND elements_sites.enabled"
-        $this->enabled = true;
+        // With multiple supported sites SmartLinks use the individual site switches.
+        // With one, Craft uses the global switch for SetStatus and normalized saves.
+        if (!$this->enabled && count($this->getSupportedSites()) > 1) {
+            $this->enabled = true;
+        }
 
         // Don't save QR settings that match global defaults - only save custom values
         $settings = SmartLinkManager::$plugin->getSettings();

@@ -93,7 +93,9 @@ Smart links support four statuses, matching the standard Craft element lifecycle
 | **Pending** | Orange | `postDate` is set to a future date — not yet live |
 | **Expired** | Grey | `dateExpired` has passed |
 
-To pause a campaign, select the site, turn **Enabled** off and save. Existing Craft Link fields can keep their references. Visitors who follow a disabled, pending or expired link go to the configured **404 Redirect URL**, and public QR requests return 404. [Check a disabled link](../resources/troubleshooting.md#a-disabled-link-still-opens-its-destination) if it still opens the campaign.
+To pause one link, open it on the affected site, turn **Enabled** off and save. To pause several links, select them in the Smart Links list and choose **Set status** → **Disabled**. Refresh the list to confirm their status. Choose **Enabled** to resume the campaign. The original launch and expiry dates still apply.
+
+Existing Craft Link fields can keep their references. Visitors who follow a disabled, pending or expired link go to the configured **404 Redirect URL**, and public QR requests return 404. [Check a disabled link](../resources/troubleshooting.md#a-disabled-link-still-opens-its-destination) if it still opens the campaign.
 
 An enabled link with no post date is available immediately. Set a future `postDate` to schedule a launch, or set `dateExpired` to retire the link when a campaign ends. The expiry date still applies if the post date is empty.
 

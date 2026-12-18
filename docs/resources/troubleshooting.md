@@ -8,6 +8,8 @@ Check that your account **Language** is Norwegian Bokmål. Changing the formatti
 
 ## A disabled link still opens its destination
 
+On a single-site installation, an older version could report “Statuses updated.” while leaving the selected links live. Update SmartLink Manager and refresh the Smart Links list. Select any links that should be off but are still enabled, choose **Set status** → **Disabled**, then refresh again to confirm. The update can’t recover which links you previously selected.
+
 If you imported a CSV with `enabled=0` on a single-site installation, an older version could show the link as enabled and still redirect visitors. Update SmartLink Manager, then open the link on the affected site and check **Enabled**. If it’s already off, you don’t need to reimport or resave it. If an earlier edit turned it back on, switch it off and save.
 
 Test the public URL in a private window. You should reach the configured **404 Redirect URL**. A fresh request for the public QR image should return 404. If you still see an old page or image, check whether a browser or CDN is serving a cached copy.

@@ -13,6 +13,7 @@ namespace lindemannrock\smartlinkmanager\tests\Integration;
 use Craft;
 use craft\db\Query;
 use craft\db\Table;
+use craft\elements\actions\SetStatus;
 use craft\services\Sites;
 use DateTime;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
@@ -25,7 +26,97 @@ use lindemannrock\smartlinkmanager\tests\TestCase;
  */
 final class SmartLinkPublicationTest extends TestCase
 {
-    public function testDisabledLinkOnOneSupportedSiteRetainsGlobalSwitchUntilReenabled(): void
+    public function testBulkStatusPersistsForMixedSelectionsOnOneSite(): void
+    {
+        $this->withOneSite(function() {
+            $live = $this->seedSmartLink();
+            $off = $this->seedSmartLink(['enabled' => false]);
+            $type = new SmartLinkType();
+            $value = $type->value($live);
+            self::assertNotNull($type->element($value)->getUrl());
+
+            foreach ([false, false, true, true, false, true] as $enabled) {
+                $this->changeStatus([$live, $off], $enabled);
+                $this->assertPublication($live, $enabled, true);
+                $this->assertPublication($off, $enabled, true);
+                self::assertTrue($type->validateValue($value));
+                self::assertSame($enabled, $type->element($value)->getUrl() !== null);
+            }
+        });
+    }
+
+    public function testDisabledLinkStaysDisabledThroughUnrelatedSaves(): void
+    {
+        $this->withOneSite(function() {
+            $link = $this->seedSmartLink(['enabled' => false]);
+            $elements = Craft::$app->getElements();
+            $elements->resaveElements(SmartLink::find()->id($link->id)->status(null));
+            $this->assertPublication($link, false, true);
+
+            $edit = SmartLink::find()->id($link->id)->status(null)->one();
+            $edit->title = 'Updated title';
+            self::assertTrue($this->smartLinks->saveSmartLink($edit));
+            $this->assertPublication($edit, false, true);
+            $copy = $elements->duplicateElement($edit);
+            $this->trackElementForCleanup((int)$copy->id);
+            self::assertInstanceOf(SmartLink::class, $copy);
+            $this->assertPublication($copy, false, true);
+        });
+    }
+
+    public function testOneSiteLinkCanBeReenabledAfterAddingASite(): void
+    {
+        $id = null;
+        $this->withOneSite(function() use (&$id) {
+            $id = $this->seedSmartLink(['enabled' => false])->id;
+        });
+
+        $sites = Craft::$app->getSites();
+        $primary = $sites->getPrimarySite()->id;
+        $other = $sites->getSiteByHandle('smartlinkDe')->id;
+        $this->applySettingsForTest(['enabledSites' => [$primary, $other]]);
+        $query = SmartLink::find()->siteId($primary)->id($id)->status(null);
+        Craft::$app->getElements()->propagateElements(clone $query, [$other]);
+        $link = $query->one();
+        $this->assertPublication($link, false, true);
+        $link->setEnabledForSite(true);
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->assertPublication($link, true, true);
+    }
+
+    public function testBulkChangesOnlyAffectTheSelectedSite(): void
+    {
+        $other = Craft::$app->getSites()->getSiteByHandle('smartlinkDe')->id;
+        $link = $this->seedSmartLink();
+        $localized = SmartLink::find()->siteId($other)->id($link->id)->status(null)->one();
+        foreach ([false, true] as $enabled) {
+            $this->changeStatus([$link], $enabled);
+            $this->assertPublication($link, true, $enabled);
+            $this->assertPublication($localized, true, true);
+        }
+    }
+
+    /**
+     * @param non-empty-list<SmartLink> $links
+     */
+    private function changeStatus(array $links, bool $enabled): void
+    {
+        $user = Craft::$app->getUser();
+        $original = $user->getIdentity();
+        try {
+            $user->setIdentity(Craft::$app->getUsers()->getUserByUsernameOrEmail('fixture-admin'));
+            $action = new SetStatus([
+                'elementType' => SmartLink::class,
+                'status' => $enabled ? SetStatus::ENABLED : SetStatus::DISABLED,
+            ]);
+            $query = SmartLink::find()->siteId($links[0]->siteId)->id(array_column($links, 'id'))->status(null);
+            self::assertTrue($action->performAction($query), (string)$action->getMessage());
+        } finally {
+            $user->setIdentity($original);
+        }
+    }
+
+    private function withOneSite(callable $test): void
     {
         $sites = Craft::$app->getSites();
         $this->applySettingsForTest(['enabledSites' => [$sites->getPrimarySite()->id]]);
@@ -37,6 +128,15 @@ final class SmartLinkPublicationTest extends TestCase
             }
         });
         try {
+            $test();
+        } finally {
+            Craft::$app->set('sites', $sites);
+        }
+    }
+
+    public function testDisabledLinkOnOneSupportedSiteRetainsGlobalSwitchUntilReenabled(): void
+    {
+        $this->withOneSite(function() {
             $link = $this->seedSmartLink(['enabled' => false]);
             $this->assertPublication($link, false, true);
             $type = new SmartLinkType();
@@ -60,9 +160,7 @@ final class SmartLinkPublicationTest extends TestCase
             self::assertTrue(Craft::$app->getElements()->restoreElement($edit));
             self::assertTrue($type->validateValue($value));
             $this->assertPublication($edit, false, true);
-        } finally {
-            Craft::$app->set('sites', $sites);
-        }
+        });
     }
 
     public function testDisablingOneVariantPreservesGlobalEnablement(): void
