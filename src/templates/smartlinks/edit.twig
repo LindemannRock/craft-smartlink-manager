@@ -167,61 +167,63 @@
 
 
 {% block actionButton %}
-    {% if smartLink.id %}
-        <div class="preview-btn-container btngroup">
-            {% set viewLabel = smartlinkHelper.displayName %}
-            <a href="{{ smartLink.getRedirectUrl() }}" target="_blank" class="btn">{{ 'View'|t('smartlink-manager') }}</a>
-            <button type="button" class="btn menubtn"></button>
+    <div class="flex">
+        {% if smartLink.id %}
+            <div class="preview-btn-container btngroup">
+                {% set viewLabel = smartlinkHelper.displayName %}
+                <a href="{{ smartLink.getRedirectUrl() }}" target="_blank" class="btn">{{ 'View'|t('smartlink-manager') }}</a>
+                <button type="button" class="btn menubtn"></button>
+                <div class="menu">
+                    <ul role="listbox">
+                        <li>
+                            <a role="option" tabindex="0" href="{{ smartLink.getRedirectUrl() }}" target="_blank">
+                                {{ viewLabel }}
+                            </a>
+                        </li>
+                        {% if smartLink.qrCodeEnabled %}
+                            <li>
+                                <a role="option" tabindex="0" href="{{ smartLink.getQrCodeUrl() }}" target="_blank">
+                                    {{ "QR Code Image"|t('smartlink-manager') }}
+                                </a>
+                            </li>
+                            <li>
+                                <a role="option" tabindex="0" href="{{ smartLink.getQrCodeDisplayUrl() }}" target="_blank">
+                                    {{ "QR Code Page"|t('smartlink-manager') }}
+                                </a>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </div>
+            </div>
+        {% endif %}
+        <div class="btngroup submit">
+            <button type="submit" class="btn submit">{{ "Save"|t('smartlink-manager') }}</button>
+            <button type="button" class="btn submit menubtn"></button>
             <div class="menu">
                 <ul role="listbox">
                     <li>
-                        <a role="option" tabindex="0" href="{{ smartLink.getRedirectUrl() }}" target="_blank">
-                            {{ viewLabel }}
+                        <a class="formsubmit" role="option" tabindex="0" data-redirect="{{ url('smartlink-manager/{id}', {site: currentSite.handle})|hash }}">
+                            <span class="label">{{ 'Save and continue editing'|t('smartlink-manager') }}</span>
+                            <span class="shortcut" id="save-shortcut"></span>
                         </a>
                     </li>
-                    {% if smartLink.qrCodeEnabled %}
-                        <li>
-                            <a role="option" tabindex="0" href="{{ smartLink.getQrCodeUrl() }}" target="_blank">
-                                {{ "QR Code Image"|t('smartlink-manager') }}
-                            </a>
-                        </li>
-                        <li>
-                            <a role="option" tabindex="0" href="{{ smartLink.getQrCodeDisplayUrl() }}" target="_blank">
-                                {{ "QR Code Page"|t('smartlink-manager') }}
-                            </a>
-                        </li>
-                    {% endif %}
                 </ul>
             </div>
         </div>
-    {% endif %}
-    <div class="btngroup submit">
-        <button type="submit" class="btn submit">{{ "Save"|t('smartlink-manager') }}</button>
-        <button type="button" class="btn submit menubtn"></button>
-        <div class="menu">
-            <ul role="listbox">
-                <li>
-                    <a class="formsubmit" role="option" tabindex="0" data-redirect="{{ url('smartlink-manager/{id}', {site: currentSite.handle})|hash }}">
-                        <span class="label">{{ 'Save and continue editing'|t('smartlink-manager') }}</span>
-                        <span class="shortcut" id="save-shortcut"></span>
-                    </a>
-                </li>
-            </ul>
-        </div>
+        {% if smartLink.id and currentUser.can('smartLinkManager:deleteLinks') %}
+            <button type="button" id="action-btn" class="btn menubtn action-btn hairline-dark m" title="{{ 'Actions'|t('smartlink-manager') }}" aria-controls="action-menu" aria-label="{{ 'Actions'|t('smartlink-manager') }}" data-disclosure-trigger="true" aria-expanded="false"></button>
+            <div id="action-menu" class="menu menu--disclosure">
+                <ul>
+                    <li>
+                        <button class="menu-item error formsubmit" data-destructive data-action="smartlink-manager/smartlinks/delete" data-params='{"id":{{ smartLink.id }}}' data-confirm="{{ 'Are you sure you want to delete this entry?'|t('smartlink-manager') }}" data-redirect="{{ 'smartlink-manager'|hash }}" data-headers='{"Accept":"application/json"}'>
+                            <span class="icon">{{ svg('@app/icons/trash.svg') }}</span>
+                            <span class="menu-item-label">{{ "Delete"|t('smartlink-manager') }}</span>
+                        </button>
+                    </li>
+                </ul>
+            </div>
+        {% endif %}
     </div>
-    {% if smartLink.id and currentUser.can('smartLinkManager:deleteLinks') %}
-        <button type="button" id="action-btn" class="btn menubtn action-btn hairline-dark m" title="{{ 'Actions'|t('smartlink-manager') }}" aria-controls="action-menu" aria-label="{{ 'Actions'|t('smartlink-manager') }}" data-disclosure-trigger="true" aria-expanded="false"></button>
-        <div id="action-menu" class="menu menu--disclosure">
-            <ul>
-                <li>
-                    <button class="menu-item error formsubmit" data-destructive data-action="smartlink-manager/smartlinks/delete" data-params='{"id":{{ smartLink.id }}}' data-confirm="{{ 'Are you sure you want to delete this entry?'|t('smartlink-manager') }}" data-redirect="{{ 'smartlink-manager'|hash }}" data-headers='{"Accept":"application/json"}'>
-                        <span class="icon">{{ svg('@app/icons/trash.svg') }}</span>
-                        <span class="menu-item-label">{{ "Delete"|t('smartlink-manager') }}</span>
-                    </button>
-                </li>
-            </ul>
-        </div>
-    {% endif %}
 {% endblock %}
 
 
