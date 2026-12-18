@@ -11,10 +11,10 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
-use craft\console\Request;
 use craft\db\Query;
 use craft\db\Table;
 use craft\elements\actions\SetStatus;
+use craft\events\ModelEvent;
 use craft\events\MultiElementActionEvent;
 use craft\helpers\Queue as QueueHelper;
 use craft\queue\jobs\ResaveElements;
@@ -28,7 +28,9 @@ use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\gql\resolvers\SmartLinkResolver;
 use lindemannrock\smartlinkmanager\integrations\SmartLinkType;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
+use lindemannrock\smartlinkmanager\tests\Support\ImportApplication;
 use lindemannrock\smartlinkmanager\tests\TestCase;
+use yii\base\Event;
 
 /**
  * @since 5.40.0
@@ -389,6 +391,101 @@ final class SmartLinkPublicationTest extends TestCase
         }
     }
 
+    public function testCsvEnablesOnlySuccessfullyImportedSites(): void
+    {
+        $sites = Craft::$app->getSites();
+        $de = $sites->getSiteByHandle('smartlinkDe')->id;
+        $fr = $sites->getSiteByHandle('smartlinkFr')->id;
+        $this->applySettingsForTest(['enabledSites' => [$de, $fr]]);
+        $this->assertImportedSites([[$de, '0'], [$fr, 'yes'], [$sites->getPrimarySite()->id, '1']], [$fr], 1);
+    }
+
+    public function testRejectedTranslationStaysDisabledAfterCsvCreation(): void
+    {
+        $sites = Craft::$app->getSites();
+        $de = $sites->getSiteByHandle('smartlinkDe')->id;
+        $fr = $sites->getSiteByHandle('smartlinkFr')->id;
+        $this->applySettingsForTest(['enabledSites' => [$de, $fr]]);
+        $reject = static function(ModelEvent $event) use ($fr): void {
+            $link = $event->sender;
+            if ($link instanceof SmartLink && !$link->propagating && $link->siteId === $fr) {
+                $event->isValid = false;
+            }
+        };
+        Event::on(SmartLink::class, SmartLink::EVENT_BEFORE_SAVE, $reject);
+        try {
+            $this->assertImportedSites([[$de, '1'], [$fr, '1']], [$de], 1);
+        } finally {
+            Event::off(SmartLink::class, SmartLink::EVENT_BEFORE_SAVE, $reject);
+        }
+    }
+
+    public function testCsvWithoutSiteOrSwitchDefaultsToCurrentSiteOnly(): void
+    {
+        $current = Craft::$app->getSites()->getCurrentSite()->id;
+        $this->applySettingsForTest(['enabledSites' => [$current]]);
+        $this->assertImportedSites([[]], [$current], 0);
+    }
+
+    /**
+     * @param list<array{0?: int, 1?: string}> $targets
+     * @param list<int> $enabled
+     */
+    private function assertImportedSites(array $targets, array $enabled, int $failed): void
+    {
+        $slug = str_replace('_', '-', $this->nextTestMarker(self::MARKER, 'import'));
+        $filename = $slug . '.csv';
+        $rows = [];
+        foreach ($targets as $target) {
+            $rows[] = [$slug, 'https://example.com/' . ($target[0] ?? 'current'), ...$target];
+        }
+        $app = Craft::$app;
+        $user = $app->getUser();
+        $identity = $user->getIdentity();
+        $request = $app->getRequest();
+        $response = $app->getResponse();
+        $headers = $targets[0] ? ['slug', 'fallbackUrl', 'siteId', 'enabled'] : ['slug', 'fallbackUrl'];
+        $application = new ImportApplication($app, $user);
+        try {
+            $user->setIdentity($app->getUsers()->getUserByUsernameOrEmail('fixture-admin'));
+            $app->set('request', ImportApplication::request(['mapping' => $headers]));
+            $app->set('response', new Response());
+            Craft::$app = \Yii::$app = $application;
+            $application->getSession()->set('smartlink-import', [
+                'headers' => $headers,
+                'allRows' => $rows,
+                'filename' => $filename,
+                'rowCount' => count($rows),
+                'filesize' => 123,
+            ]);
+            $controller = new class('import-export', SmartLinkManager::$plugin) extends ImportExportController {
+                public function renderTemplate(string $template, array $variables = [], ?string $templateMode = null): Response
+                {
+                    return Craft::$app->getResponse();
+                }
+            };
+            $controller->actionPreview();
+            $controller->actionImport();
+            $history = (new Query())->from('{{%smartlinkmanager_import_history}}')->where(['filename' => $filename])->one();
+            self::assertSame([count($rows) - $failed, $failed], [(int)$history['imported'], (int)$history['failed']]);
+            foreach ($app->getSites()->getAllSiteIds() as $id) {
+                $link = SmartLink::find()->slug($slug)->siteId($id)->status(null)->one();
+                self::assertInstanceOf(SmartLink::class, $link);
+                $this->assertPublication($link, true, in_array($id, $enabled, true));
+            }
+        } finally {
+            Craft::$app = \Yii::$app = $app;
+            $app->set('request', $request);
+            $app->set('response', $response);
+            $user->setIdentity($identity);
+            \craft\helpers\Db::delete('{{%smartlinkmanager_import_history}}', ['filename' => $filename]);
+            $link = SmartLink::find()->slug($slug)->status(null)->one();
+            if ($link) {
+                $app->getElements()->deleteElement($link, true);
+            }
+        }
+    }
+
     public function testCsvExportsBothSwitchesIndependentlyOfPublicationDates(): void
     {
         $this->withOneSite(function() {
@@ -423,15 +520,14 @@ final class SmartLinkPublicationTest extends TestCase
         $identity = $user->getIdentity();
         $request = Craft::$app->getRequest();
         $response = Craft::$app->getResponse();
+        $sites = Craft::$app->getSites();
         $stream = fopen('php://memory', 'w+');
         try {
             $user->setIdentity(Craft::$app->getUsers()->getUserByUsernameOrEmail('fixture-admin'));
-            Craft::$app->set('request', new class() extends Request {
-                public function getIsPost(): bool
-                {
-                    return true;
-                }
-            });
+            // Editable site IDs are cached per request, even across console identity changes.
+            Craft::$app->set('sites', clone $sites);
+            Craft::$app->getSites()->refreshSites();
+            Craft::$app->set('request', ImportApplication::request([]));
             Craft::$app->set('response', new Response());
             $controller = new ImportExportController('import-export', SmartLinkManager::$plugin);
             fwrite($stream, $controller->actionExport()->content);
@@ -446,6 +542,7 @@ final class SmartLinkPublicationTest extends TestCase
             return $switches;
         } finally {
             fclose($stream);
+            Craft::$app->set('sites', $sites);
             Craft::$app->set('request', $request);
             Craft::$app->set('response', $response);
             $user->setIdentity($identity);

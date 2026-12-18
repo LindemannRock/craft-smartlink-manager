@@ -20,7 +20,13 @@ Test the public URL in a private window. You should reach the configured **404 R
 
 An older export could contain `enabled=1` for a globally disabled link. Update SmartLink Manager and export a fresh file, or set `enabled` to `0` in each affected row of your saved CSV. Map that column during [import](../feature-tour/import-export.md#importing).
 
-If you already imported the copy, open it on each affected site, switch **Enabled** off and save. Importing the same slug again skips the existing link.
+Earlier imports could also enable a link on sites missing from the file, including sites the importer couldn’t edit. Updating prevents this on new imports. It doesn’t change existing links.
+
+If you already imported the copy, have someone with access to all sites check each one, including sites missing from the CSV. Switch **Enabled** off and save wherever the link should be paused. Importing the same slug again skips the existing link.
+
+## Why is a new CSV link disabled on another site?
+
+Only sites with successfully imported rows can start enabled. If you didn’t map a site column, the importer targeted the current site. Check the [multi-site import instructions](../feature-tour/import-export.md#multi-site-imports) and the import summary. To publish on another site, open the link there, check the copied destinations and dates, turn on **Enabled** and save.
 
 ## A smart link redirects unexpectedly or returns 404
 

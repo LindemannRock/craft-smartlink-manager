@@ -54,7 +54,7 @@ Click **Export All Smart Links as CSV** to download your smart links as a single
 
 A scheduled or expired link can still have `enabled=1`. Its publication and expiry dates control when visitors can use it. Keep both date columns mapped when you import a copy so it follows the same schedule.
 
-To keep a link paused, map the `enabled` column and check for `0` on each site that should stay off. If you omit the column or leave it unmapped, new links default to enabled.
+To keep a link paused, map the `enabled` column and check for `0` on each site that should stay off. If you omit the column or leave it unmapped, each successfully imported row defaults to enabled on its target site.
 
 ## Importing
 
@@ -66,7 +66,7 @@ Select your CSV and click **Upload**. The importer accepts UTF-8 CSV files up to
 
 ### 2. Map columns
 
-A preview of your file appears with a dropdown per column. Map each column to a smart link field. **`slug` is required** — every other field is optional, and unmapped columns are ignored.
+A dropdown appears for each column. Map **`slug`** and **`fallbackUrl`** so each row has a unique link identifier and a destination. Check the suggested mappings before continuing. The importer ignores unmapped columns.
 
 ![Mapping CSV columns to SmartLink Manager fields](../images/import-export-map.webp)
 
@@ -74,8 +74,8 @@ A preview of your file appears with a dropdown per column. Map each column to a 
 
 Review what will happen before committing. Rows are sorted into:
 
-- **Valid** — will be imported
-- **Duplicates** — the slug already exists, or appears more than once in the file (skipped)
+- **Valid** — ready for the final permission and save checks
+- **Duplicates** — the slug already exists, or an earlier valid row targets the same slug and site (skipped)
 - **Errors** — failed validation, e.g. a missing slug or fallback URL, or an invalid URL (skipped)
 
 ![Import preview showing valid smart links, duplicates, and error row counts](../images/import-export-preview.webp)
@@ -86,13 +86,21 @@ Confirm to create the smart links. A summary shows how many were imported and ho
 
 ## Multi-site imports
 
-To target a specific site, map a `siteId` or `siteHandle` column; if both are present, `siteHandle` wins. If neither is mapped, links are created on the current site.
+**Change for existing customers:** Earlier imports could publish a new link on sites missing from the CSV. Those sites now start disabled, even when Craft copies the first row’s content to them. Existing links are unchanged.
 
-To create the same slug on more than one site, include one row per site with the same `slug` and different `siteId`/`siteHandle` values — the importer attaches each as a site variant of the same link.
+Include one row per intended site with the same `slug`. Map either `siteHandle` or `siteId`. If you map neither, only the current site is targeted. When moving a file between installations, check the handles on the destination and leave numeric IDs unmapped. An unknown handle can fall back to the current site. If you map both columns, the order can affect which site receives the row.
+
+For example, on an English, German and French installation, these rows enable the link only in German. The English row switches it off explicitly. French stays off because it has no row.
+
+```csv
+slug,siteHandle,fallbackUrl,enabled
+launch,en,https://example.com/en/launch,0
+launch,de,https://example.com/de/launch,1
+```
 
 The first valid row for a slug sets the publication and expiry dates for all its sites. For example, if that row has no `postDate`, a date on a later translation won’t schedule the link. Each site still has its own enabled switch.
 
-Rows are also permission-checked per site — see the "Site must be importable" rule below and [Permissions → Multisite](../developers/permissions.md#multisite-the-native-editsite-permission).
+At confirmation, the importer checks your [site permissions](../developers/permissions.md#multisite-the-native-editsite-permission). If you can’t import the first valid row, the whole slug group fails. If a later row fails its permission check or validation, that site stays off and the earlier saves remain. To add a missing translation afterwards, open the existing link on that site, review its destinations and turn on **Enabled**. Importing an existing slug skips it.
 
 ## Import validation rules
 
@@ -100,7 +108,7 @@ Rows are also permission-checked per site — see the "Site must be importable" 
 |------|--------|
 | `slug` required | Rows with an empty slug after normalization are skipped |
 | Slug normalized | Slugs are lowercased and cleaned to a valid format |
-| Unique slug | Slugs already in the database, or repeated within the file, are skipped as duplicates |
+| Unique slug | Existing slugs are skipped. For a new slug, only the first valid row per site is used |
 | `fallbackUrl` required | Rows without a fallback URL are skipped |
 | URL format | `fallbackUrl` and any platform URLs must be valid URLs |
 | Safe content | Rows whose title or description contain markup that could be unsafe are skipped |

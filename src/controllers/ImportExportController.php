@@ -533,7 +533,11 @@ class ImportExportController extends Controller
                 $smartLink = new SmartLink();
                 $smartLink->siteId = $siteId;
                 $this->applyRowToSmartLink($smartLink, $primaryRow, true);
-                $smartLink->setEnabledForSite((bool)($primaryRow['enabled'] ?? true));
+                // Craft propagates new links to every supported site. Each later row
+                // must pass its own permission check and save before it can go live.
+                $enabledBySite = array_fill_keys($smartLink->getSupportedSites(), false);
+                $enabledBySite[$siteId] = (bool)($primaryRow['enabled'] ?? true);
+                $smartLink->setEnabledForSite($enabledBySite);
 
                 if (!SmartLinkManager::$plugin->smartLinks->saveSmartLink($smartLink)) {
                     $failed += count($slugRows);

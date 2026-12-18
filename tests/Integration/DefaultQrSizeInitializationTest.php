@@ -11,17 +11,15 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
-use craft\console\Application as ConsoleApplication;
-use craft\console\Request;
 use craft\console\User as ConsoleUser;
 use craft\db\Query;
 use craft\helpers\Db;
 use craft\web\Response;
-use craft\web\Session;
 use lindemannrock\smartlinkmanager\controllers\ImportExportController;
 use lindemannrock\smartlinkmanager\controllers\SmartlinksController;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
+use lindemannrock\smartlinkmanager\tests\Support\ImportApplication;
 use lindemannrock\smartlinkmanager\tests\TestCase;
 use lindemannrock\smartlinkmanager\variables\SmartLinkManagerVariable;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -427,11 +425,10 @@ final class DefaultQrSizeInitializationTest extends TestCase
     private function withImportSession(array $importData, callable $callback): mixed
     {
         $originalApplication = Craft::$app;
-        $session = new DefaultQrSizeSession();
-        $application = new DefaultQrSizeApplication($originalApplication, $session, new DefaultQrSizeImportUser());
+        $application = new ImportApplication($originalApplication, new DefaultQrSizeImportUser());
         Craft::$app = $application;
         \Yii::$app = $application;
-        $session->set('smartlink-import', $importData);
+        $application->getSession()->set('smartlink-import', $importData);
 
         try {
             return $callback();
@@ -469,7 +466,7 @@ final class DefaultQrSizeInitializationTest extends TestCase
             $this->originalResponse = Craft::$app->get('response');
         }
 
-        Craft::$app->set('request', new DefaultQrSizeRequest($bodyParams));
+        Craft::$app->set('request', ImportApplication::request($bodyParams));
         Craft::$app->set('response', new Response());
     }
 }
@@ -517,84 +514,6 @@ final class DefaultQrSizeImportExportController extends ImportExportController
     }
 }
 
-final class DefaultQrSizeRequest extends Request
-{
-    /** @param array<string, mixed> $bodyParams */
-    public function __construct(private readonly array $bodyParams)
-    {
-        parent::__construct();
-    }
-
-    public function getBodyParam($name, $defaultValue = null): mixed
-    {
-        return $this->bodyParams[$name] ?? $defaultValue;
-    }
-
-    public function getValidatedBodyParam(string $name): ?string
-    {
-        $value = $this->bodyParams[$name] ?? null;
-
-        return is_scalar($value) ? (string)$value : null;
-    }
-
-    public function getQueryParam($name, $defaultValue = null): mixed
-    {
-        return $defaultValue;
-    }
-
-    public function getIsPost(): bool
-    {
-        return true;
-    }
-
-    public function getAcceptsJson(): bool
-    {
-        return true;
-    }
-
-    public function getIsAjax(): bool
-    {
-        return false;
-    }
-
-    public function getIsCpRequest(): bool
-    {
-        return false;
-    }
-}
-
-final class DefaultQrSizeApplication extends ConsoleApplication
-{
-    public function __construct(
-        private readonly ConsoleApplication $application,
-        private readonly DefaultQrSizeSession $session,
-        private readonly DefaultQrSizeImportUser $user,
-    ) {
-    }
-
-    public function getSession(): DefaultQrSizeSession
-    {
-        return $this->session;
-    }
-
-    public function get($id, $throwException = true): ?object
-    {
-        if ($id === 'session') {
-            return $this->session;
-        }
-        if ($id === 'user') {
-            return $this->user;
-        }
-
-        return $this->application->get($id, $throwException);
-    }
-
-    public function has($id, $checkInstance = false): bool
-    {
-        return in_array($id, ['session', 'user'], true) || $this->application->has($id, $checkInstance);
-    }
-}
-
 final class DefaultQrSizeImportUser extends ConsoleUser
 {
     public function checkPermission(string $permissionName): bool
@@ -610,45 +529,5 @@ final class DefaultQrSizeImportUser extends ConsoleUser
     public function getIsGuest(): bool
     {
         return false;
-    }
-}
-
-final class DefaultQrSizeSession extends Session
-{
-    /** @var array<string, mixed> */
-    private array $values = [];
-
-    public function has($key): bool
-    {
-        return array_key_exists((string)$key, $this->values);
-    }
-
-    public function get($key, $defaultValue = null): mixed
-    {
-        return $this->values[(string)$key] ?? $defaultValue;
-    }
-
-    public function set($key, $value): void
-    {
-        $this->values[(string)$key] = $value;
-    }
-
-    public function remove($key): mixed
-    {
-        $key = (string)$key;
-        $value = $this->values[$key] ?? null;
-        unset($this->values[$key]);
-
-        return $value;
-    }
-
-    public function setNotice(string $message, array $settings = []): void
-    {
-        $this->set('notice', $message);
-    }
-
-    public function setError(string $message, array $settings = []): void
-    {
-        $this->set('error', $message);
     }
 }
