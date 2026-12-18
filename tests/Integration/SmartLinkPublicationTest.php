@@ -427,24 +427,67 @@ final class SmartLinkPublicationTest extends TestCase
         $this->assertImportedSites([[]], [$current], 0);
     }
 
+    public function testCsvSiteHandleWinsInEitherColumnOrder(): void
+    {
+        $sites = Craft::$app->getSites();
+        $de = $sites->getSiteByHandle('smartlinkDe')->id;
+        $fr = $sites->getSiteByHandle('smartlinkFr')->id;
+        $this->applySettingsForTest(['enabledSites' => [$de, $fr]]);
+        foreach ([['siteHandle', 'siteId'], ['siteId', 'siteHandle']] as $columns) {
+            $rows = [[' smartlinkDe ', $fr], ['smartlinkFr', $de]];
+            if ($columns[0] === 'siteId') {
+                $rows = array_map('array_reverse', $rows);
+            }
+            $this->assertImportedSites($rows, [$de, $fr], 0, $columns);
+        }
+    }
+
+    public function testCsvRejectsUnknownHandlesEvenWithAValidId(): void
+    {
+        $sites = Craft::$app->getSites();
+        $de = $sites->getSiteByHandle('smartlinkDe')->id;
+        $current = $sites->getCurrentSite()->id;
+        $this->applySettingsForTest(['enabledSites' => [$current, $de]]);
+        $this->assertImportedSites([
+            ['missingHandle', $current],
+            ['missingHandle', ''],
+            ['0', $current],
+            ['smartlinkDe', '999999'],
+        ], [$de], 0, ['siteHandle', 'siteId'], 3);
+    }
+
+    public function testCsvRequiresAnExactSiteIdWhenTheHandleIsBlank(): void
+    {
+        $sites = Craft::$app->getSites();
+        $de = $sites->getSiteByHandle('smartlinkDe')->id;
+        $current = $sites->getCurrentSite()->id;
+        $this->applySettingsForTest(['enabledSites' => [$current, $de]]);
+        $invalid = ['0', '-1', '999999', 'abc', $de . 'abc', $de . '.5', $de . 'e0', str_repeat('9', 30)];
+        $rows = array_map(static fn(string $id) => [$id, ''], $invalid);
+        $rows[] = [' 00' . $de . ' ', '  '];
+        $rows[] = [' ', ''];
+        $this->assertImportedSites($rows, [$de, $current], 0, ['siteId', 'siteHandle'], count($invalid));
+    }
+
     /**
-     * @param list<array{0?: int, 1?: string}> $targets
+     * @param list<list<int|string>> $targets
      * @param list<int> $enabled
+     * @param list<string> $columns
      */
-    private function assertImportedSites(array $targets, array $enabled, int $failed): void
+    private function assertImportedSites(array $targets, array $enabled, int $failed, array $columns = ['siteId', 'enabled'], int $errors = 0): void
     {
         $slug = str_replace('_', '-', $this->nextTestMarker(self::MARKER, 'import'));
         $filename = $slug . '.csv';
         $rows = [];
-        foreach ($targets as $target) {
-            $rows[] = [$slug, 'https://example.com/' . ($target[0] ?? 'current'), ...$target];
+        foreach ($targets as $index => $target) {
+            $rows[] = [$slug, 'https://example.com/' . $index, ...$target];
         }
         $app = Craft::$app;
         $user = $app->getUser();
         $identity = $user->getIdentity();
         $request = $app->getRequest();
         $response = $app->getResponse();
-        $headers = $targets[0] ? ['slug', 'fallbackUrl', 'siteId', 'enabled'] : ['slug', 'fallbackUrl'];
+        $headers = $targets[0] ? ['slug', 'fallbackUrl', ...$columns] : ['slug', 'fallbackUrl'];
         $application = new ImportApplication($app, $user);
         try {
             $user->setIdentity($app->getUsers()->getUserByUsernameOrEmail('fixture-admin'));
@@ -465,9 +508,17 @@ final class SmartLinkPublicationTest extends TestCase
                 }
             };
             $controller->actionPreview();
+            $preview = $application->getSession()->get('smartlink-preview');
+            self::assertCount($errors, $preview['errorRows']);
+            if (!$failed) {
+                self::assertSame($enabled, array_column($preview['validRows'], 'resolvedSiteId'));
+            }
+            foreach ($preview['validRows'] as $row) {
+                self::assertSame($row['siteId'] ?? $app->getSites()->getCurrentSite()->id, $row['resolvedSiteId']);
+            }
             $controller->actionImport();
             $history = (new Query())->from('{{%smartlinkmanager_import_history}}')->where(['filename' => $filename])->one();
-            self::assertSame([count($rows) - $failed, $failed], [(int)$history['imported'], (int)$history['failed']]);
+            self::assertSame([count($rows) - $errors - $failed, $failed], [(int)$history['imported'], (int)$history['failed']]);
             foreach ($app->getSites()->getAllSiteIds() as $id) {
                 $link = SmartLink::find()->slug($slug)->siteId($id)->status(null)->one();
                 self::assertInstanceOf(SmartLink::class, $link);

@@ -24,6 +24,12 @@ Earlier imports could also enable a link on sites missing from the file, includi
 
 If you already imported the copy, have someone with access to all sites check each one, including sites missing from the CSV. Switch **Enabled** off and save wherever the link should be paused. Importing the same slug again skips the existing link.
 
+## Why does CSV preview show “Invalid site” or the wrong site?
+
+Check the [site mappings](../feature-tour/import-export.md#multi-site-imports) against the destination installation. A mapped `siteHandle` takes priority when it has a value. Correct a renamed handle, or clear it and supply the destination’s numeric `siteId`. Leaving both blank selects the current site. Upload the corrected file and check **Site** in preview before importing.
+
+Older versions could use the current site for an unknown handle or choose a different site when columns changed order. If you already imported the link, review its destinations and **Enabled** switch on each site. Save corrections on the existing link. Reimporting its slug skips it.
+
 ## Why is a new CSV link disabled on another site?
 
 Only sites with successfully imported rows can start enabled. If you didn’t map a site column, the importer targeted the current site. Check the [multi-site import instructions](../feature-tour/import-export.md#multi-site-imports) and the import summary. To publish on another site, open the link there, check the copied destinations and dates, turn on **Enabled** and save.

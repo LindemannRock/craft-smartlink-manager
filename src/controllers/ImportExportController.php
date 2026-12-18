@@ -263,7 +263,9 @@ class ImportExportController extends Controller
         $validRows = [];
         $duplicateRows = [];
         $errorRows = [];
-        $defaultSiteId = Craft::$app->getSites()->getCurrentSite()->id;
+        $sites = Craft::$app->getSites();
+        $defaultSiteId = $sites->getCurrentSite()->id;
+        $siteIds = array_column($sites->getAllSites(), 'id', 'id');
 
         $existingSlugs = (new \craft\db\Query())
             ->select(['slug'])
@@ -290,7 +292,8 @@ class ImportExportController extends Controller
                 'imageId' => null,
                 'imageSize' => 'xl',
                 'enabled' => true,
-                'siteId' => null,
+                'siteId' => '',
+                'siteHandle' => '',
                 'trackAnalytics' => true,
                 'qrCodeEnabled' => true,
                 'qrCodeSize' => $this->resolveImportQrCodeSize(null),
@@ -322,16 +325,8 @@ class ImportExportController extends Controller
                     continue;
                 }
 
-                if (in_array($fieldName, ['siteId', 'imageId', 'qrLogoId'], true)) {
+                if (in_array($fieldName, ['imageId', 'qrLogoId'], true)) {
                     $item[$fieldName] = $value === '' ? null : (int)$value;
-                    continue;
-                }
-
-                if ($fieldName === 'siteHandle') {
-                    $site = Craft::$app->getSites()->getSiteByHandle($value);
-                    if ($site) {
-                        $item['siteId'] = (int)$site->id;
-                    }
                     continue;
                 }
 
@@ -422,9 +417,13 @@ class ImportExportController extends Controller
                 continue;
             }
 
-            $resolvedSiteId = (int)($item['siteId'] ?: $defaultSiteId);
-            $site = Craft::$app->getSites()->getSiteById($resolvedSiteId);
-            if (!$site) {
+            // Match the complete ID as a key so malformed values cannot cast to a real site.
+            $resolvedSiteId = match (true) {
+                $item['siteHandle'] !== '' => $sites->getSiteByHandle($item['siteHandle'])?->id,
+                $item['siteId'] !== '' => $siteIds[ltrim($item['siteId'], '0')] ?? null,
+                default => $defaultSiteId,
+            };
+            if ($resolvedSiteId === null) {
                 $errorRows[] = [
                     'rowNumber' => $rowNumber,
                     'slug' => $item['slug'],
@@ -469,6 +468,8 @@ class ImportExportController extends Controller
                 continue;
             }
 
+            unset($item['siteHandle']);
+            $item['siteId'] = $resolvedSiteId;
             $item['resolvedSiteId'] = $resolvedSiteId;
             $validRows[] = $item;
             $seenImportRows[$importRowKey] = true;

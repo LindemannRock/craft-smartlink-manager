@@ -82,13 +82,17 @@ Review what will happen before committing. Rows are sorted into:
 
 ### 4. Import
 
-Confirm to create the smart links. A summary shows how many were imported and how many were skipped, and the run is added to the import history.
+Confirm to create the smart links. Import history counts imported rows and failures at this step. Rows marked as errors or duplicates in preview never reach this step.
 
 ## Multi-site imports
 
 **Change for existing customers:** Earlier imports could publish a new link on sites missing from the CSV. Those sites now start disabled, even when Craft copies the first row’s content to them. Existing links are unchanged.
 
-Include one row per intended site with the same `slug`. Map either `siteHandle` or `siteId`. If you map neither, only the current site is targeted. When moving a file between installations, check the handles on the destination and leave numeric IDs unmapped. An unknown handle can fall back to the current site. If you map both columns, the order can affect which site receives the row.
+Include one row per intended site with the same `slug`. Check the **Site** column in preview before you confirm, especially when moving a file between installations. The importer ignores unmapped columns and trims surrounding whitespace.
+
+1. A nonblank `siteHandle` takes priority in either column order. If the handle matches a site, the importer uses that site even if the numeric ID is outdated. If the handle is unknown, preview marks the row **Invalid site**.
+2. With no handle, a nonblank `siteId` must identify an existing site using digits only. For example, `002` selects site 2. Values such as `0`, `-2` and `2.5` fail validation.
+3. If both identifiers are blank or unmapped, the row targets the current site.
 
 For example, on an English, German and French installation, these rows enable the link only in German. The English row switches it off explicitly. French stays off because it has no row.
 
