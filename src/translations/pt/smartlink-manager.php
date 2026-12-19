@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'Importação concluída: {imported} importados, {failed} com falha.',
     'Import completed: {imported} {pluginName} imported.' => 'Importação concluída: {imported} {pluginName} importados.',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'Importação concluída: {imported} {pluginName} importados, {failed} com falha.',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'As alterações foram guardadas, mas o processamento posterior falhou. Verifique {links} antes de tentar novamente.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'Não foi possível confirmar se as alterações foram guardadas. Verifique {links} antes de tentar novamente.',
     'Failed to clear import history.' => 'Falha ao limpar o histórico de importação.',
     'Missing required field: {field}' => 'Campo obrigatório em falta: {field}',
     'Invalid fallback URL' => 'URL de alternativa inválido',

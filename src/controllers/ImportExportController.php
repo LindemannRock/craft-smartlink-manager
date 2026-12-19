@@ -6,6 +6,7 @@
 namespace lindemannrock\smartlinkmanager\controllers;
 
 use Craft;
+use craft\db\Connection;
 use craft\helpers\Db;
 use craft\helpers\StringHelper;
 use craft\web\Controller;
@@ -20,6 +21,7 @@ use lindemannrock\logginglibrary\traits\LoggingTrait;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\records\ImportHistoryRecord;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
+use yii\base\Event;
 use yii\web\ForbiddenHttpException;
 use yii\web\Response;
 
@@ -508,26 +510,34 @@ class ImportExportController extends Controller
         }
 
         $imported = 0;
-        $failed = 0;
+        $committed = [];
+        $uncertain = [];
+
+        $report = static function(string $target, string $outcome) use (&$imported, &$committed, &$uncertain): void {
+            if ($outcome === 'committed') {
+                $imported++;
+                $committed[] = $target;
+            } else {
+                $uncertain[] = $target;
+            }
+        };
 
         /** @var array<string, array<int, array<string, mixed>>> $rowsBySlug */
         $rowsBySlug = [];
         foreach ($previewData['validRows'] as $row) {
             $slug = strtolower((string)($row['slug'] ?? ''));
             if ($slug === '') {
-                $failed++;
                 continue;
             }
             $rowsBySlug[$slug][] = $row;
         }
 
-        foreach ($rowsBySlug as $slugRows) {
+        foreach ($rowsBySlug as $slug => $slugRows) {
+            $siteId = null;
             try {
                 $primaryRow = $slugRows[0];
                 $siteId = (int)($primaryRow['resolvedSiteId'] ?? $primaryRow['siteId'] ?? Craft::$app->getSites()->getCurrentSite()->id);
-                $site = Craft::$app->getSites()->getSiteById($siteId);
                 if (!$this->canImportToSite($siteId)) {
-                    $failed += count($slugRows);
                     continue;
                 }
 
@@ -540,53 +550,51 @@ class ImportExportController extends Controller
                 $enabledBySite[$siteId] = (bool)($primaryRow['enabled'] ?? true);
                 $smartLink->setEnabledForSite($enabledBySite);
 
-                if (!SmartLinkManager::$plugin->smartLinks->saveSmartLink($smartLink)) {
-                    $failed += count($slugRows);
+                if (!$this->saveImportRow($smartLink, $report)) {
                     continue;
                 }
 
                 $imported++;
 
                 foreach (array_slice($slugRows, 1) as $siteRow) {
-                    $siteRowSiteId = (int)($siteRow['resolvedSiteId'] ?? $siteRow['siteId'] ?? 0);
-                    if ($siteRowSiteId <= 0) {
-                        $failed++;
+                    $siteId = (int)($siteRow['resolvedSiteId'] ?? $siteRow['siteId'] ?? 0);
+                    if ($siteId <= 0) {
                         continue;
                     }
 
-                    if (!$this->canImportToSite($siteRowSiteId)) {
-                        $failed++;
+                    if (!$this->canImportToSite($siteId)) {
                         continue;
                     }
 
                     $siteVariant = SmartLink::find()
                         ->id($smartLink->id)
-                        ->siteId($siteRowSiteId)
+                        ->siteId($siteId)
                         ->status(null)
                         ->one();
 
                     if (!$siteVariant) {
-                        $failed++;
                         continue;
                     }
 
-                    $siteVariant->siteId = $siteRowSiteId;
+                    $siteVariant->siteId = $siteId;
                     $this->applyRowToSmartLink($siteVariant, $siteRow, false);
                     $siteVariant->setEnabledForSite((bool)($siteRow['enabled'] ?? true));
 
-                    if (!SmartLinkManager::$plugin->smartLinks->saveSmartLink($siteVariant)) {
-                        $failed++;
+                    if (!$this->saveImportRow($siteVariant, $report)) {
                         continue;
                     }
 
                     $imported++;
                 }
             } catch (\Throwable $e) {
-                Craft::error("Import failed for slug group: {$e->getMessage()}", __METHOD__);
-                $failed += count($slugRows);
+                $target = $siteId === null ? (string)$slug : "$slug ($siteId)";
+                Craft::error("CSV import interrupted for $target: " . $e::class, __METHOD__);
             }
         }
 
+        // Only preview-approved rows enter execution. This includes any remainder
+        // of an interrupted group, without counting earlier failures twice.
+        $failed = count($previewData['validRows']) - $imported;
         Db::insert('{{%smartlinkmanager_import_history}}', [
             'userId' => Craft::$app->getUser()->getId(),
             'filename' => $importData['filename'] ?? null,
@@ -616,6 +624,21 @@ class ImportExportController extends Controller
             ]));
         }
 
+        $warnings = [];
+        if ($committed) {
+            $warnings[] = Craft::t('smartlink-manager', 'Changes were saved, but further processing failed. Check {links} before retrying.', [
+                'links' => implode(', ', $committed),
+            ]);
+        }
+        if ($uncertain) {
+            $warnings[] = Craft::t('smartlink-manager', 'Could not confirm whether changes were saved. Check {links} before retrying.', [
+                'links' => implode(', ', $uncertain),
+            ]);
+        }
+        if ($warnings) {
+            Craft::$app->getSession()->setError(implode(' ', $warnings));
+        }
+
         return $this->redirect('smartlink-manager/import-export');
     }
 
@@ -631,6 +654,66 @@ class ImportExportController extends Controller
         } catch (\Throwable) {
             return $this->asJson(['success' => false, 'error' => Craft::t('smartlink-manager', 'Failed to clear import history.')]);
         }
+    }
+
+    /**
+     * Observe only the transaction containing this exact row's write. Craft can
+     * run callbacks before Yii announces completion, even on a rollback.
+     */
+    private function saveImportRow(SmartLink $link, callable $report): bool
+    {
+        $slug = $link->slug;
+        $siteId = $link->siteId;
+        $outcome = null;
+        $success = false;
+        $db = Craft::$app->getDb();
+        $finish = $this->transactionObserver($outcome);
+        $events = [Connection::EVENT_BEGIN_TRANSACTION, Connection::EVENT_COMMIT_TRANSACTION, Connection::EVENT_ROLLBACK_TRANSACTION];
+        $written = static function(Event $event) use ($link, $db, $events, $finish, &$outcome): void {
+            if ($event->sender !== $link || $outcome !== null) {
+                return;
+            }
+            $outcome = 'uncertain';
+            // Releasing a nested savepoint is not a durable commit.
+            if ($db->getTransaction()?->getLevel() === 1) {
+                $outcome = 'pending';
+                foreach ($events as $name) {
+                    $db->on($name, $finish, null, false);
+                }
+            }
+        };
+
+        $link->on(SmartLink::EVENT_AFTER_SAVE, $written, null, false);
+        try {
+            $success = SmartLinkManager::$plugin->smartLinks->saveSmartLink($link);
+            return $success;
+        } finally {
+            $link->off(SmartLink::EVENT_AFTER_SAVE, $written);
+            foreach ($events as $name) {
+                $db->off($name, $finish);
+            }
+            // Craft can also convert an InvalidConfigException to false. Preserve
+            // that return value and the caller's normal group control flow.
+            if (!$success && $outcome !== null) {
+                $label = Craft::t('smartlink-manager', 'Site ID');
+                $report("$slug ($label $siteId)", $outcome);
+            }
+        }
+    }
+
+    private function transactionObserver(?string &$outcome): \Closure
+    {
+        return static function(Event $event) use (&$outcome): void {
+            if ($outcome !== 'pending') {
+                return;
+            }
+            // A new transaction from a callback cannot prove the original result.
+            $outcome = match ($event->name) {
+                Connection::EVENT_COMMIT_TRANSACTION => 'committed',
+                Connection::EVENT_ROLLBACK_TRANSACTION => null,
+                default => 'uncertain',
+            };
+        };
     }
 
     private function applyRowToSmartLink(SmartLink $smartLink, array $row, bool $applyGlobalFields): void

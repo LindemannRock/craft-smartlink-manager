@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'Import completed: {imported} imported, {failed} failed.',
     'Import completed: {imported} {pluginName} imported.' => 'Import completed: {imported} {pluginName} imported.',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'Import completed: {imported} {pluginName} imported, {failed} failed.',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'Changes were saved, but further processing failed. Check {links} before retrying.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'Could not confirm whether changes were saved. Check {links} before retrying.',
     'Failed to clear import history.' => 'Failed to clear import history.',
     'Missing required field: {field}' => 'Missing required field: {field}',
     'Invalid fallback URL' => 'Invalid fallback URL',

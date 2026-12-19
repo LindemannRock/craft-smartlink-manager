@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'اكتمل الاستيراد: {imported} تم استيراده، {failed} فشل.',
     'Import completed: {imported} {pluginName} imported.' => 'اكتمل الاستيراد: {imported} {pluginName} تم استيرادها.',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'اكتمل الاستيراد: {imported} {pluginName} تم استيرادها، {failed} فشل.',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'تم حفظ التغييرات، لكن المعالجة اللاحقة فشلت. يُرجى التحقق من {links} قبل إعادة المحاولة.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'تعذّر تأكيد ما إذا كانت التغييرات قد حُفظت. يُرجى التحقق من {links} قبل إعادة المحاولة.',
     'Failed to clear import history.' => 'فشل في مسح سجل الاستيراد.',
     'Missing required field: {field}' => 'الحقل المطلوب مفقود: {field}',
     'Invalid fallback URL' => 'رابط fallback غير صالح',

@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'Import fullført: {imported} importert, {failed} mislyktes.',
     'Import completed: {imported} {pluginName} imported.' => 'Import fullført: {imported} {pluginName} ble importert.',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'Import fullført: {imported} {pluginName} ble importert, {failed} mislyktes.',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'Endringene ble lagret, men videre behandling mislyktes. Kontroller {links} før du prøver på nytt.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'Kunne ikke bekrefte om endringene ble lagret. Kontroller {links} før du prøver på nytt.',
     'Failed to clear import history.' => 'Kunne ikke fjerne importhistorikken.',
     'Missing required field: {field}' => 'Obligatorisk felt mangler: {field}',
     'Invalid fallback URL' => 'Ugyldig fallback-URL',

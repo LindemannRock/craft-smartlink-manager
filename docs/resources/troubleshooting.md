@@ -24,6 +24,16 @@ Earlier imports could also enable a link on sites missing from the file, includi
 
 If you already imported the copy, have someone with access to all sites check each one, including sites missing from the CSV. Switch **Enabled** off and save wherever the link should be paused. Importing the same slug again skips the existing link.
 
+## What should I check after a CSV import warning?
+
+Open the slug on each site named in the warning. Compare the destination URLs and **Enabled** switch with the CSV. A link can already work even if a later step failed. If the destination is wrong and visitors can reach it, turn off **Enabled** on that site while you correct it.
+
+Check the remaining sites for the same slug too. A site can show a copy of the first row’s destination even when its own row never saved. Correct missing translations on the existing link. A new import skips any slug that already exists.
+
+If you can’t find the slug, ask someone with access to all sites to check it. If it’s absent everywhere, upload the affected rows again and review the preview before confirming. If the warning returns, give your administrator the filename, import time, slug and site ID so they can check the logs.
+
+Older versions could count the same row twice after an exception. Updating changes [future import totals](../feature-tour/import-export.md#import-history). It leaves previous history and saved links unchanged.
+
 ## Why does CSV preview show “Invalid site” or the wrong site?
 
 Check the [site mappings](../feature-tour/import-export.md#multi-site-imports) against the destination installation. A mapped `siteHandle` takes priority when it has a value. Correct a renamed handle, or clear it and supply the destination’s numeric `siteId`. Leaving both blank selects the current site. Upload the corrected file and check **Site** in preview before importing.

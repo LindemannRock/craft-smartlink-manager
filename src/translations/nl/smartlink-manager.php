@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'Import voltooid: {imported} geïmporteerd, {failed} mislukt.',
     'Import completed: {imported} {pluginName} imported.' => 'Import voltooid: {imported} {pluginName} geïmporteerd.',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'Import voltooid: {imported} {pluginName} geïmporteerd, {failed} mislukt.',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'De wijzigingen zijn opgeslagen, maar de verdere verwerking is mislukt. Controleer {links} voordat u het opnieuw probeert.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'Er kon niet worden bevestigd of de wijzigingen zijn opgeslagen. Controleer {links} voordat u het opnieuw probeert.',
     'Failed to clear import history.' => 'Importgeschiedenis kon niet worden gewist.',
     'Missing required field: {field}' => 'Verplicht veld ontbreekt: {field}',
     'Invalid fallback URL' => 'Ongeldige fallback-URL',

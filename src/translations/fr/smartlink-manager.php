@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'Import terminé : {imported} importé(s), {failed} échoué(s).',
     'Import completed: {imported} {pluginName} imported.' => 'Import terminé : {imported} {pluginName} importé(s).',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'Import terminé : {imported} {pluginName} importé(s), {failed} échoué(s).',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'Les modifications ont été enregistrées, mais la suite du traitement a échoué. Vérifiez {links} avant de réessayer.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'Impossible de confirmer que les modifications ont été enregistrées. Vérifiez {links} avant de réessayer.',
     'Failed to clear import history.' => 'Échec de l\'effacement de l\'historique d\'import.',
     'Missing required field: {field}' => 'Champ obligatoire manquant : {field}',
     'Invalid fallback URL' => 'URL de secours non valide',

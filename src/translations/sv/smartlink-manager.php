@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'Import slutförd: {imported} importerade, {failed} misslyckades.',
     'Import completed: {imported} {pluginName} imported.' => 'Import slutförd: {imported} {pluginName} importerades.',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'Import slutförd: {imported} {pluginName} importerades, {failed} misslyckades.',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => 'Ändringarna sparades, men den fortsatta bearbetningen misslyckades. Kontrollera {links} innan du försöker igen.',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => 'Det gick inte att bekräfta om ändringarna sparades. Kontrollera {links} innan du försöker igen.',
     'Failed to clear import history.' => 'Det gick inte att rensa importhistoriken.',
     'Missing required field: {field}' => 'Obligatoriskt fält saknas: {field}',
     'Invalid fallback URL' => 'Ogiltig fallback-URL',

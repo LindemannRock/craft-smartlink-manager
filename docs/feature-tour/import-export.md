@@ -126,7 +126,14 @@ The preview and final import resolve `qrCodeSize` the same way. A valid explicit
 
 ## Import history
 
-The **Import History** table lists the last 20 imports with the date, the user who ran it, the original filename and size, and the number of links imported and failed. Click **Clear History** to remove all records.
+The **Import History** table shows the last 20 imports, who ran them, the date, filename, file size and totals. **Clear History** removes all records.
+
+Each valid preview row counts once, even when several sites share a slug. For example, if the English row saves and the German row rolls back, history shows **1 imported** and **1 failed**. An exception stops the remaining rows for that slug. Those rows count as failed, and the importer continues with the next slug.
+
+If you see a warning, note the slug and site ID before leaving the page. History stores the totals only.
+
+- **Changes were saved** means the row counts as imported. A later step failed, so the link may already be live.
+- **Could not confirm** means the row counts as failed, but the changes may have reached the site. [Check the saved link before retrying](../resources/troubleshooting.md#what-should-i-check-after-a-csv-import-warning).
 
 ## Permissions
 

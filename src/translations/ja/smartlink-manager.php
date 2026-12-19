@@ -533,6 +533,8 @@ return [
     'Import completed: {imported} imported, {failed} failed.' => 'インポート完了: {imported} 件インポート済み、{failed} 件失敗。',
     'Import completed: {imported} {pluginName} imported.' => 'インポート完了: {imported} 件の {pluginName} をインポートしました。',
     'Import completed: {imported} {pluginName} imported, {failed} failed.' => 'インポート完了: {imported} 件の {pluginName} をインポートしました、{failed} 件失敗。',
+    'Changes were saved, but further processing failed. Check {links} before retrying.' => '変更は保存されましたが、その後の処理に失敗しました。再試行する前に、{links}を確認してください。',
+    'Could not confirm whether changes were saved. Check {links} before retrying.' => '変更が保存されたかどうかを確認できませんでした。再試行する前に、{links}を確認してください。',
     'Failed to clear import history.' => 'インポート履歴の削除に失敗しました。',
     'Missing required field: {field}' => '必須フィールドがありません: {field}',
     'Invalid fallback URL' => '無効なフォールバック URL です',
