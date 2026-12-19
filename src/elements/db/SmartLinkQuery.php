@@ -268,7 +268,6 @@ class SmartLinkQuery extends ElementQuery
 
         // Select the columns from main table (non-translatable fields)
         $this->query->select([
-            'smartlinkmanager.title',
             'smartlinkmanager.slug',
             'smartlinkmanager.authorId',
             'smartlinkmanager.postDate',

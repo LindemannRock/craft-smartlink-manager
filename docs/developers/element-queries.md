@@ -28,6 +28,23 @@ $links = SmartLink::find()
     ->all();
 ```
 
+## Localized titles
+
+Choose the site whose title you want to display. By default, `one()` and `all()` use that site’s title for both elements and array rows. For example, if the German title is “Birchwood”, this query returns “Birchwood” even when the English title is “Alderwood”.
+
+```twig
+{% set row = craft.smartLinks.find().site('de').title('Birchwood').asArray().one() %}
+{% if row %}
+    {{ row.title }}
+{% endif %}
+```
+
+Replace `de` with your site handle. If you use `select()` in PHP, choose `elements_sites.title` for the localized title. An explicit selection of `smartlinkmanager.title` reads a shared value that can change when another site saves the link.
+
+**Upgrading an event listener?** On default queries, `SmartLinkQuery::EVENT_BEFORE_POPULATE_ELEMENT` now receives the site title in `$event->row['title']`. During `SmartLink::EVENT_INIT`, `$event->sender->title` starts with that value unless a listener changed it. Older versions could supply the shared title at both points.
+
+If your listener chooses a fallback URL by title, test it on sites with different translations. Setting a non-null `fallbackUrl` during initialization skips the automatic loading of localized content. Otherwise, SmartLink Manager applies the saved site content after initialization and can replace a title set by your listener.
+
 ## Smart Link-Specific Parameters
 
 These parameters are in addition to all standard Craft element query parameters (`id`, `title`, `status`, `orderBy`, `limit`, `offset`, `site`, etc.).

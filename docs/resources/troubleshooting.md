@@ -18,6 +18,12 @@ Older versions could return the previous user, image or an empty result after yo
 
 Update SmartLink Manager and [read the relation again](../developers/element-queries.md#changing-the-author-or-image-in-php) after assigning the new ID. If the result still looks wrong, check that the save succeeded and reload the link for the site you edited. The author is shared across sites, but each site can have its own image.
 
+## Why does an array show another site’s title?
+
+Run the [element query](../developers/element-queries.md#localized-titles) with the intended site and without a custom `select()`. Compare `one().title` with `asArray().one().title` for the same link. If only the array shows another translation, update SmartLink Manager. Older versions could return the shared title even when the site and title filters matched the right link.
+
+The same issue could make Craft reindex unchanged translations on every save. After updating, a difference between sites alone no longer triggers that work. Changes to searchable content can still queue indexing.
+
 ## Why does search still find a previous title?
 
 Switch to the site you searched and open the smart link by its slug. If the title is correct, let Craft’s queue finish and search again. Try a word that appears only in the new title. A word in the slug, description or image can still match.
