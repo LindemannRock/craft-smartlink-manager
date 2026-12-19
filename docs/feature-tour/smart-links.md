@@ -8,6 +8,12 @@ Smart links are first-class Craft elements — they have slugs, titles, statuses
 
 You create and manage smart links in **SmartLink Manager** in the Craft control panel, the same way you work with entries.
 
+## Finding links after a bulk import
+
+The Smart Links list and the link picker default to **Post Date**, newest first. If you import a batch with the same date or leave every date blank, you can still page through the batch without skipping links. Craft keeps your other sort choices, then uses the element ID to settle any remaining ties.
+
+To find a particular link, select its site and search for its title or slug. If someone imports or edits links while you’re paging through the list, [start again from the first page](../resources/troubleshooting.md#why-did-a-link-appear-twice-or-disappear-between-pages).
+
 ## What you'll use it for
 
 - **App marketing** — one link that lands iOS visitors in the App Store, Android visitors in Google Play, and everyone else on a fallback page.

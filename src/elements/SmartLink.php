@@ -549,6 +549,14 @@ class SmartLink extends Element
     {
         $showInteractions = isset(self::$interactionColumns[$elementQuery]);
         unset(self::$interactionColumns[$elementQuery]);
+
+        // Craft has applied the index sort history. Break remaining post date ties
+        // (including undated imports) without overriding an explicit ID direction.
+        $order = $elementQuery->orderBy;
+        if (isset($order['smartlinkmanager.postDate']) && !isset($order['elements.id']) && !isset($order['id']) && !isset($order['score'])) {
+            $elementQuery->addOrderBy(['elements.id' => SORT_DESC]);
+        }
+
         $elements = parent::indexElements($elementQuery, $sourceKey);
 
         // Craft caches index rows after column preparation. Traffic and analytics

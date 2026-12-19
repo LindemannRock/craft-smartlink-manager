@@ -2,6 +2,12 @@
 
 Common issues encountered when setting up and using SmartLink Manager, with steps to diagnose and fix each one.
 
+## Why did a link appear twice or disappear between pages?
+
+Older versions could show the same link twice and skip another when many links shared a post date, including a blank date. Update SmartLink Manager and reopen the list or picker. You can keep the dates blank. You don’t need to import the links again.
+
+If the list changes while you browse, a link can move across a page boundary. Refresh and start on the first page with the same site, filters and sort order. To check one link, search for its slug on the intended site.
+
 ## Why are some labels still in English after I select Bokmål?
 
 Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
