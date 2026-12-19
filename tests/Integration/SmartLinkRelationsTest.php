@@ -11,12 +11,16 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
+use craft\db\Query;
+use craft\db\Table;
 use craft\elements\Asset;
 use craft\elements\User;
+use craft\events\ElementEvent;
 use craft\fs\Local;
 use craft\models\Volume;
 use craft\queue\jobs\UpdateSearchIndex;
 use craft\queue\Queue;
+use craft\services\Elements;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\tests\Support\SmartLinkQueryProbe;
 use lindemannrock\smartlinkmanager\tests\TestCase;
@@ -407,6 +411,98 @@ final class SmartLinkRelationsTest extends TestCase
         self::assertTrue($matches('newpicture'));
         self::assertTrue($matches('newfile'));
         self::assertSame($second->id, $link->getImage()?->id);
+    }
+
+    /** @return iterable<string, array{bool, string}> */
+    public static function imageEdits(): iterable
+    {
+        foreach ([true, false] as $immediate) {
+            foreach (['assign', 'replace', 'remove'] as $edit) {
+                yield ($immediate ? 'immediate ' : 'queued ') . $edit => [$immediate, $edit];
+            }
+        }
+    }
+
+    #[DataProvider('imageEdits')]
+    public function testImageEditUpdatesOnlyLocalSearchKeywords(bool $immediate, string $edit): void
+    {
+        $app = Craft::$app;
+        $primary = $app->getSites()->getPrimarySite()->id;
+        $other = $app->getSites()->getSiteByHandle('smartlinkDe')->id;
+        $a = $this->image('oldfile.png', 'Oldpicture');
+        $b = $this->image('newfile.png', 'Newpicture');
+        $site = $immediate ? $primary : $other;
+        $sibling = $immediate ? $other : $primary;
+        $link = new SmartLink([
+            'siteId' => $site,
+            'slug' => 'ever-' . bin2hex(random_bytes(6)),
+            'title' => 'Evergreen',
+            'fallbackUrl' => 'https://example.org/',
+            'postDate' => new \DateTime('2025-01-01'),
+            'imageId' => $edit === 'assign' ? null : $a->id,
+            'updateSearchIndexImmediately' => true,
+        ]);
+        self::assertTrue($this->smartLinks->saveSmartLink($link));
+        $this->trackElementForCleanup($link->id);
+        $seed = $link;
+        $keywords = static fn(int $id): array => array_map(
+            static fn(string $term): bool => SmartLink::find()->id($seed->id)->siteId($id)->status(null)->search($term)->exists(),
+            ['oldpicture', 'oldfile', 'newpicture', 'newfile', 'evergreen'],
+        );
+        $old = [true, true, false, false, true];
+        $empty = [false, false, false, false, true];
+        $before = $edit === 'assign' ? $empty : $old;
+        self::assertSame($before, $keywords($site));
+        if ($edit !== 'remove') {
+            $link = SmartLink::find()->id($seed->id)->siteId($site)->status(null)->with($edit === 'assign' ? ['image'] : [])->one();
+        }
+        $link->updateSearchIndexImmediately = $immediate;
+        $link->imageId = $edit === 'remove' ? null : $b->id;
+        $queue = $app->getQueue();
+        self::assertInstanceOf(Queue::class, $queue);
+        $jobs = $requests = [];
+        $capture = static function(PushEvent $event) use ($link, &$jobs): void {
+            if ($event->job instanceof UpdateSearchIndex && $event->job->elementId === $link->id) {
+                $jobs[$event->id] = $event->job->siteId;
+            }
+        };
+        $observe = static function(ElementEvent $event) use ($link, &$requests): void {
+            if ($event->element->id === $link->id) {
+                $requests[] = $event->element->siteId;
+            }
+        };
+        $pending = static fn(): int => (int)(new Query())->from(Table::SEARCHINDEXQUEUE)->where(['elementId' => $seed->id])->count();
+        $queue->on(Queue::EVENT_AFTER_PUSH, $capture);
+        $app->getElements()->on(Elements::EVENT_BEFORE_UPDATE_SEARCH_INDEX, $observe);
+        try {
+            self::assertTrue($this->smartLinks->saveSmartLink($link));
+            self::assertSame($link->imageId, $this->smartLinks->getSmartLinkById($seed->id, $site)->imageId);
+            if (!$immediate) {
+                self::assertSame($before, $keywords($site));
+                self::assertSame(1, $pending());
+            }
+            foreach ($jobs as $id => $jobSite) {
+                self::assertTrue($queue->executeJob((string)$id));
+                self::assertFalse($queue->isFailed((string)$id));
+            }
+            self::assertSame($edit === 'remove' ? $empty : [false, false, true, true, true], $keywords($site));
+            self::assertSame($before, $keywords($sibling));
+            self::assertSame(0, $pending());
+            self::assertSame($link->imageId, $link->getImage()?->id);
+            $saved = $link->imageId;
+            $link->imageId = $a->id;
+            $link->imageId = $saved;
+            self::assertTrue($this->smartLinks->saveSmartLink($link));
+            self::assertTrue($this->smartLinks->saveSmartLink($link));
+            self::assertSame([$site], $requests);
+            self::assertSame($immediate ? [] : [$site], array_values($jobs));
+        } finally {
+            $app->getElements()->off(Elements::EVENT_BEFORE_UPDATE_SEARCH_INDEX, $observe);
+            $queue->off(Queue::EVENT_AFTER_PUSH, $capture);
+            foreach (array_keys($jobs) as $id) {
+                $queue->release((string)$id);
+            }
+        }
     }
 
     public function testReusedAndPartialElementsFollowEditsAcrossRollbackAndRetry(): void

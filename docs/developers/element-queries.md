@@ -138,6 +138,8 @@ If you reuse a smart link, set `authorId` or `imageId` before you read the new r
 
 Repeated reads with the same ID return the same object or `null`. If a save fails validation, the getters still reflect your edits. Query the link again by ID and site to check what Craft saved.
 
+Saving a different `imageId` updates the image title and filename that Craft can search for that site. Clearing the image removes both keywords. You can leave the smart link’s title alone. If Craft queues indexing, searches reflect the change once the job runs. Passing `updateSearchIndex: false` to Craft’s `saveElement()` skips the update.
+
 ## Standard Craft Parameters
 
 All standard Craft element query parameters work on `SmartLinkQuery`. Commonly used ones:

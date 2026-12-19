@@ -12,7 +12,11 @@ Older versions could return the previous user, image or an empty result after yo
 
 Update SmartLink Manager and [read the relation again](../developers/element-queries.md#changing-the-author-or-image-in-php) after assigning the new ID. If the result still looks wrong, check that the save succeeded and reload the link for the site you edited. The author is shared across sites, but each site can have its own image.
 
-If the correct image appears on the link but search still finds the old filename, rebuild Craft’s search index. Changing only the image can leave the previous keywords in place.
+## Why does search still find the old image filename?
+
+Check the image on the site you searched. Each site can use a different image. When you add, replace or remove an image on a smart link, Craft updates the searchable image title and filename. If Craft queued the update, let the queue finish and search again.
+
+An image change saved with an older plugin version may have left stale keywords. Updating the plugin alone won’t rebuild them. Rebuild Craft’s search index to refresh those links. The same step can help if you renamed the asset itself without changing the smart link’s image selection.
 
 ## Why did the author or post date change after I edited a copy?
 

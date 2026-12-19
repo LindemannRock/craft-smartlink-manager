@@ -1521,8 +1521,21 @@ class SmartLink extends Element
             $contentRecord->imageId = $this->imageId;
             $contentRecord->imageSize = $this->imageSize;
 
+            // Compare with this site's stored value before saving resets the record's dirty state.
+            $imageChanged = $contentRecord->isAttributeChanged('imageId', false);
             if (!$contentRecord->save(false)) {
                 $this->logError('Failed to save content record', ['errors' => $contentRecord->getErrors()]);
+            } elseif (!$isNew && ElementHelper::shouldTrackChanges($this)) {
+                $imageAttributes = ['imageTitle', 'imageFilename'];
+                if ($imageChanged) {
+                    $this->setDirtyAttributes($imageAttributes);
+                } elseif ($this->propagatingFrom instanceof self) {
+                    // Craft copies dirty attributes across sites, but each site owns its image.
+                    $inherited = array_intersect($imageAttributes, $this->propagatingFrom->getDirtyAttributes());
+                    if ($inherited) {
+                        $this->setDirtyAttributes(array_diff($this->getDirtyAttributes(), $inherited), false);
+                    }
+                }
             }
         }
 
