@@ -427,6 +427,29 @@ final class SmartLinkPublicationTest extends TestCase
         $this->assertImportedSites([[]], [$current], 0);
     }
 
+    public function testDuplicatingAnUndatedCsvLinkKeepsItsPublicationSites(): void
+    {
+        $sites = Craft::$app->getSites()->getAllSiteIds();
+        $site = $sites[1];
+        $this->applySettingsForTest(['enabledSites' => [$site]]);
+        $this->assertImportedSites([[$site, '1']], [$site], 0, verify: function(string $slug) use ($site, $sites) {
+            $source = SmartLink::find()->siteId($site)->slug($slug)->status(null)->one();
+            self::assertInstanceOf(SmartLink::class, $source);
+            self::assertNull($source->authorId);
+            self::assertNull($source->postDate);
+            $copy = Craft::$app->getElements()->duplicateElement($source, checkAuthorization: true);
+            $this->trackElementForCleanup((int)$copy->id);
+            self::assertNotNull($copy->postDate);
+            foreach ($sites as $id) {
+                $fresh = SmartLink::find()->siteId($id)->id($copy->id)->status(null)->one();
+                self::assertInstanceOf(SmartLink::class, $fresh);
+                self::assertSame(Craft::$app->getUser()->id, $fresh->getAuthor()?->id);
+                self::assertSame($copy->postDate->getTimestamp(), $fresh->postDate?->getTimestamp());
+                $this->assertPublication($fresh, true, $id === $site);
+            }
+        });
+    }
+
     public function testCsvSiteHandleWinsInEitherColumnOrder(): void
     {
         $sites = Craft::$app->getSites();
@@ -474,7 +497,7 @@ final class SmartLinkPublicationTest extends TestCase
      * @param list<int> $enabled
      * @param list<string> $columns
      */
-    private function assertImportedSites(array $targets, array $enabled, int $failed, array $columns = ['siteId', 'enabled'], int $errors = 0): void
+    private function assertImportedSites(array $targets, array $enabled, int $failed, array $columns = ['siteId', 'enabled'], int $errors = 0, ?callable $verify = null): void
     {
         $slug = str_replace('_', '-', $this->nextTestMarker(self::MARKER, 'import'));
         $filename = $slug . '.csv';
@@ -523,6 +546,9 @@ final class SmartLinkPublicationTest extends TestCase
                 $link = SmartLink::find()->slug($slug)->siteId($id)->status(null)->one();
                 self::assertInstanceOf(SmartLink::class, $link);
                 $this->assertPublication($link, true, in_array($id, $enabled, true));
+            }
+            if ($verify !== null) {
+                $verify($slug);
             }
         } finally {
             Craft::$app = \Yii::$app = $app;

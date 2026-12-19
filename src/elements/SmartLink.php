@@ -1390,6 +1390,10 @@ class SmartLink extends Element
             if (!$this->authorId) {
                 $this->authorId = Craft::$app->user->id;
             }
+            // A default or override can invalidate the source's cached author on this clone.
+            if ($this->authorId !== $this->duplicateOf->authorId) {
+                $this->_author = null;
+            }
             if (!$this->postDate) {
                 $this->postDate = new \DateTime();
             }
@@ -1406,9 +1410,16 @@ class SmartLink extends Element
      */
     public function beforeSave(bool $isNew): bool
     {
-        // Craft clones each localized source separately, with its original slug.
+        // Craft clones each localized source separately, but all write the same shared row.
         if ($this->duplicateOf instanceof self && $this->propagatingFrom instanceof self) {
             $this->slug = $this->propagatingFrom->slug;
+            if ($this->authorId !== $this->propagatingFrom->authorId) {
+                $this->authorId = $this->propagatingFrom->authorId;
+                // A before-save listener may have cached the old author or a missing one.
+                $author = $this->propagatingFrom->_author;
+                $this->_author = $author instanceof User && $author->id === $this->authorId ? $author : null;
+            }
+            $this->postDate = $this->propagatingFrom->postDate;
         }
 
         // During propagateAll Craft copies a local switch onto a clone before

@@ -14,10 +14,14 @@ use Craft;
 use craft\db\Query;
 use craft\db\Table;
 use craft\elements\actions\Duplicate;
+use craft\events\ElementEvent;
+use craft\helpers\Db;
+use craft\services\Elements;
 use craft\services\Sites;
 use DateTime;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\tests\TestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use yii\base\Event;
 
@@ -60,6 +64,8 @@ final class SmartLinkDuplicationTest extends TestCase
             }
         });
         try {
+            $this->actingAs($this->createTestUser(self::MARKER));
+            $this->assertCopyMetadata($this->seedSmartLink(), Craft::$app->getUser()->id, null);
             $this->copy($this->seedSmartLink(['postDate' => new DateTime('-1 day')]), $sites->getPrimarySite()->id, 1);
         } finally {
             Craft::$app->set('sites', $sites);
@@ -89,6 +95,7 @@ final class SmartLinkDuplicationTest extends TestCase
             foreach ($links as $link) {
                 $copy = SmartLink::find()->siteId($site)->slug($link->slug . '-1')->status(null)->one();
                 self::assertInstanceOf(SmartLink::class, $copy);
+                self::assertSame($editor->id, $copy->authorId);
                 $this->assertVariants($link, $copy);
             }
         } finally {
@@ -119,8 +126,9 @@ final class SmartLinkDuplicationTest extends TestCase
 
     public function testNestedDuplicationKeepsBothSlugsDuringPropagation(): void
     {
+        $this->actingAs($this->createTestUser(self::MARKER));
         $outer = $this->seedSmartLink(['postDate' => new DateTime('-1 day')]);
-        $inner = $this->seedSmartLink(['postDate' => new DateTime('-1 day')]);
+        $inner = $this->seedSmartLink();
         $nested = null;
         $listener = function(Event $event) use ($outer, $inner, &$nested) {
             $copy = $event->sender;
@@ -148,7 +156,8 @@ final class SmartLinkDuplicationTest extends TestCase
     {
         $elements = Craft::$app->getElements();
         [$primary, $secondary] = Craft::$app->getSites()->getAllSiteIds();
-        $link = $this->seedSmartLink(['postDate' => new DateTime('-1 day')]);
+        $this->actingAs($this->createTestUser(self::MARKER));
+        $link = $this->seedSmartLink();
         $other = $this->seedSmartLink(['postDate' => new DateTime('-1 day')]);
         $before = $this->countLinks();
         $abort = static function(Event $event) use ($link) {
@@ -174,6 +183,166 @@ final class SmartLinkDuplicationTest extends TestCase
         self::assertTrue($elements->deleteElement($link));
         self::assertTrue($elements->restoreElement($link));
         $this->copy($link, $secondary, 2);
+        $this->assertCopyMetadata($this->variant($link, $secondary), Craft::$app->getUser()->id, $link->postDate);
+    }
+
+    public function testDuplicateDefaultsOnlyMissingMetadataAcrossSites(): void
+    {
+        [$primary, $secondary] = Craft::$app->getSites()->getAllSiteIds();
+        $editor = $this->createTestUser(self::MARKER);
+        $author = $this->createTestUser(self::MARKER);
+        $this->actingAs($editor);
+        foreach ([
+            [$primary, null, null],
+            [$secondary, null, new DateTime('+1 day')],
+            [$primary, $author->id, null],
+            [$secondary, $author->id, new DateTime('-1 day')],
+        ] as [$site, $authorId, $date]) {
+            $source = $this->seedSmartLink(['siteId' => $site, 'postDate' => $date]);
+            if ($authorId !== null) {
+                $source->authorId = $authorId;
+                self::assertTrue($this->smartLinks->saveSmartLink($source));
+            }
+            $this->assertCopyMetadata($source, $authorId ?? $editor->id, $date);
+        }
+    }
+
+    public function testDuplicateOverridesReplaceEvenAPreviouslyResolvedAuthor(): void
+    {
+        [$primary, $secondary] = Craft::$app->getSites()->getAllSiteIds();
+        $first = $this->createTestUser(self::MARKER);
+        $second = $this->createTestUser(self::MARKER);
+        $this->actingAs($first);
+        $source = $this->seedSmartLink(['siteId' => $secondary, 'postDate' => new DateTime('-1 day')]);
+        $source->authorId = $first->id;
+        self::assertTrue($this->smartLinks->saveSmartLink($source));
+        $date = new DateTime('2038-01-02T03:04:05.678+05:30');
+        $attributes = ['authorId' => $second->id, 'postDate' => $date];
+        $this->assertCopyMetadata($source, $second->id, $date, $attributes);
+        $this->assertCopyMetadata($source, $first->id, null, ['authorId' => null, 'postDate' => null]);
+        $this->assertCopyMetadata($source, $second->id, $date, [
+            'siteAttributes' => [
+                $secondary => $attributes,
+                $primary => ['title' => 'Local title'],
+            ],
+        ]);
+    }
+
+    public static function duplicateAuthorCases(): iterable
+    {
+        yield 'default after cached null' => ['default'];
+        yield 'initiating site override after cached user' => ['site'];
+        yield 'existing author' => ['existing'];
+        yield 'global override' => ['global'];
+    }
+
+    #[DataProvider('duplicateAuthorCases')]
+    public function testDuplicateSaveListenersResolveTheSavedAuthorOnEverySite(string $mode): void
+    {
+        $elements = Craft::$app->getElements();
+        $sites = Craft::$app->getSites()->getAllSiteIds();
+        $site = $sites[1];
+        $editor = $this->createTestUser(self::MARKER);
+        $this->actingAs($editor);
+        $source = $this->seedSmartLink(['siteId' => $site]);
+        if ($mode !== 'default') {
+            $source->authorId = $this->createTestUser(self::MARKER)->id;
+            self::assertTrue($this->smartLinks->saveSmartLink($source));
+        }
+        $override = ['authorId' => $editor->id];
+        $attributes = match ($mode) {
+            'site' => ['siteAttributes' => [$site => $override]],
+            'global' => $override,
+            default => [],
+        };
+        $expected = $mode === 'existing' ? $source->authorId : $editor->id;
+
+        $observed = [];
+        $listener = static function(ElementEvent $event) use ($source, &$observed): void {
+            $link = $event->element;
+            if ($link instanceof SmartLink && $link->duplicateOf?->id === $source->id) {
+                $observed[$link->siteId][] = [$event->name, $link->authorId, $link->getAuthor()];
+            }
+        };
+        $elements->on(Elements::EVENT_BEFORE_SAVE_ELEMENT, $listener);
+        $elements->on(Elements::EVENT_AFTER_SAVE_ELEMENT, $listener);
+        try {
+            $this->assertCopyMetadata($source, $expected, null, $attributes);
+        } finally {
+            $elements->off(Elements::EVENT_BEFORE_SAVE_ELEMENT, $listener);
+            $elements->off(Elements::EVENT_AFTER_SAVE_ELEMENT, $listener);
+        }
+
+        self::assertEqualsCanonicalizing($sites, array_keys($observed));
+        foreach ($sites as $id) {
+            $before = $mode === 'global' || $id === $site ? $expected : $source->authorId;
+            self::assertCount(2, $observed[$id]);
+            [[$start, $oldId, $oldAuthor], [$end, $newId, $newAuthor]] = $observed[$id];
+            self::assertSame([Elements::EVENT_BEFORE_SAVE_ELEMENT, $before, $before], [$start, $oldId, $oldAuthor?->id]);
+            self::assertSame([Elements::EVENT_AFTER_SAVE_ELEMENT, $expected, $expected], [$end, $newId, $newAuthor?->id], "Site $id");
+            if ($before === $expected) {
+                self::assertSame($oldAuthor, $newAuthor);
+            }
+        }
+    }
+
+    public function testConsoleDuplicateWithoutIdentityRemainsAuthorless(): void
+    {
+        $user = Craft::$app->getUser();
+        $identity = $user->getIdentity();
+        try {
+            $user->setIdentity(null);
+            $this->assertCopyMetadata($this->seedSmartLink(), null, null);
+        } finally {
+            $user->setIdentity($identity);
+        }
+    }
+
+    private function assertCopyMetadata(SmartLink $source, ?int $authorId, ?DateTime $date, array $attributes = []): void
+    {
+        $elements = Craft::$app->getElements();
+        $original = $this->metadata($source);
+        $start = time();
+        $copy = $elements->duplicateElement($source, $attributes);
+        $this->trackElementForCleanup((int)$copy->id);
+        self::assertNotNull($copy->postDate);
+        if ($date === null) {
+            self::assertGreaterThanOrEqual($start, $copy->postDate->getTimestamp());
+            self::assertLessThanOrEqual(time(), $copy->postDate->getTimestamp());
+        }
+        $expected = [$authorId, $authorId, Db::prepareDateForDb($date ?? $copy->postDate)];
+        $this->assertStoredMetadata($copy, $expected);
+        self::assertSame($expected, $this->metadata($copy));
+        foreach ($attributes['siteAttributes'] ?? [] as $site => $overrides) {
+            if (isset($overrides['title'])) {
+                self::assertSame($overrides['title'], $this->variant($copy, $site)->title);
+            }
+        }
+        $copy->title = 'Edited copy';
+        self::assertTrue($this->smartLinks->saveSmartLink($copy));
+        $this->assertStoredMetadata($copy, $expected);
+        $elements->resaveElements(SmartLink::find()->siteId($copy->siteId)->id($copy->id)->status(null));
+        $this->assertStoredMetadata($copy, $expected);
+        self::assertSame($original, $this->metadata($source));
+        $this->assertStoredMetadata($source, $original);
+    }
+
+    private function metadata(SmartLink $link): array
+    {
+        return [$link->authorId, $link->getAuthor()?->id, $link->postDate ? Db::prepareDateForDb($link->postDate) : null];
+    }
+
+    private function assertStoredMetadata(SmartLink $link, array $expected): void
+    {
+        $row = $this->fetchRow('{{%smartlinkmanager}}', ['id' => $link->id]);
+        self::assertNotNull($row);
+        self::assertSame([$expected[0], $expected[2]], [$row['authorId'], $row['postDate']]);
+        foreach (Craft::$app->getSites()->getAllSiteIds() as $site) {
+            $fresh = $this->variant($link, $site);
+            self::assertSame($expected, $this->metadata($fresh));
+            self::assertSame($link->slug, $fresh->slug);
+            self::assertSame($link->getStatus(), $fresh->getStatus());
+        }
     }
 
     private function countLinks(): int
@@ -220,7 +389,11 @@ final class SmartLinkDuplicationTest extends TestCase
             foreach (['title', 'description', 'fallbackUrl', 'iosUrl', 'androidUrl', 'amazonUrl', 'huaweiUrl', 'windowsUrl', 'macUrl', 'imageId', 'imageSize', 'enabled', 'qrCodeEnabled', 'qrCodeSize', 'trackAnalytics'] as $field) {
                 self::assertSame($source->$field, $fresh->$field, $field);
             }
-            self::assertEquals($source->postDate, $fresh->postDate);
+            self::assertSame($this->metadata($copy), $this->metadata($fresh));
+            self::assertNotNull($fresh->postDate);
+            if ($source->postDate !== null) {
+                self::assertEquals($source->postDate, $fresh->postDate);
+            }
             self::assertEquals($source->dateExpired, $fresh->dateExpired);
         }
     }

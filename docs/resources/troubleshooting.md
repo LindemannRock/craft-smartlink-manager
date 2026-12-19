@@ -6,6 +6,12 @@ Common issues encountered when setting up and using SmartLink Manager, with step
 
 Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
 
+## Why did the author or post date change after I edited a copy?
+
+On older versions, [duplicating a smart link](../feature-tour/smart-links.md#duplicating-a-smart-link) on a multi-site installation could leave a missing author or post date blank in storage. An integration that saved the returned copy could then fill in those fields even if it only changed the title.
+
+Update SmartLink Manager before making more copies. Existing copies stay as they are. To correct one, open the copy, check **Author** and **Post Date** and save the intended values. A future post date schedules the link across sites, so check the launch time before saving.
+
 ## Why does Duplicate fail on a secondary site?
 
 If Craft reports validation errors when you duplicate a link from a secondary site, an older version of SmartLink Manager may have tried to reuse the original slug. Update the plugin and refresh the list. You can [duplicate the link](../feature-tour/smart-links.md#duplicating-a-smart-link) from the site you’re editing without changing the original URL.

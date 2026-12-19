@@ -39,6 +39,8 @@ To reuse a campaign’s destinations, select one or more links in **SmartLink Ma
 
 Each selected link gets one copy with a new slug shared across sites. For example, if `launch` and `launch-1` are taken, duplicating `launch` from the German site creates `launch-2`. The German and English versions keep their own titles and destinations. Existing references still point to the original.
 
+The copy keeps the original **Author** and **Post Date**. If either is blank, Craft uses your account for a missing author and the time you duplicate the link for a missing post date. These values are shared across all sites. For example, duplicating an undated CSV import gives the copy a post date and leaves the original undated.
+
 **Check where the original is live before you duplicate it.** The copy can go live immediately on every site where the original is live, including sites you can’t edit. If the new campaign should run only in German, check the other sites with an editor who has access before making the copy. For a campaign that must stay private while you prepare it, start with a new disabled link instead.
 
 ## Platform-Specific URLs
