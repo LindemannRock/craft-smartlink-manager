@@ -421,6 +421,12 @@ Use `{siteHandle}` for the most readable and portable troubleshooting path. Nume
 
 ---
 
+## Why can I see a saved SmartLink but can’t select it again?
+
+Craft’s [Link field](../feature-tour/integrations.md#craft-link-field-integration) keeps an existing selection when the smart link becomes unavailable. Before clearing it, check the site you’re editing, the global and site-specific enabled switches, the post date and the expiry date. You can leave the post date blank.
+
+If you want to use the same link again, restore its availability and reopen the picker. If you’re only changing the page, you can keep the saved selection. Check the public destination separately before publishing a button.
+
 ## Why does my Link field still show the old title?
 
 Check whether the [Link field](../feature-tour/integrations.md#craft-link-field-integration) has a custom label. Clear it to use the smart link’s title, then check the title on the site you’re viewing.

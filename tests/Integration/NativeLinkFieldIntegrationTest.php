@@ -51,6 +51,27 @@ final class NativeLinkFieldIntegrationTest extends TestCase
         self::assertFalse($type->isValueEmpty($expectedValue));
     }
 
+    public function testSavedSelectionSurvivesChangesInPublicationStatus(): void
+    {
+        $link = $this->seedSmartLink(['title' => 'Download']);
+        $field = new Link(['types' => ['smartLink']]);
+        $type = new SmartLinkType();
+        $stored = $field->normalizeValue(['type' => 'smartLink', 'value' => $link->id], null)->serialize();
+
+        foreach (['disabled', 'scheduled', 'expired', 'enabled'] as $status) {
+            $link->enabled = $status !== 'disabled';
+            $link->postDate = $status === 'scheduled' ? new \DateTime('+1 day') : null;
+            $link->dateExpired = $status === 'expired' ? new \DateTime('-1 day') : null;
+            self::assertTrue($this->smartLinks->saveSmartLink($link));
+
+            $value = $field->normalizeValue($stored, null);
+            self::assertSame($stored, $value->serialize());
+            self::assertTrue($type->validateValue($stored['value']));
+            self::assertSame('Download', $value->getLabel());
+            self::assertSame($status === 'enabled', SmartLink::find()->id($link->id)->siteId($link->siteId)->status('enabled')->exists());
+        }
+    }
+
     public function testNativeLinkTypeValidationRejectsMalformedValues(): void
     {
         $type = new SmartLinkType();

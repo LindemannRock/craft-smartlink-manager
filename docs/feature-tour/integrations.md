@@ -124,7 +124,9 @@ This applies to unresolved **landing** smart-link URLs. Tracking-hop URLs (the `
 
 SmartLink Manager registers itself as a link type option for Craft's native [Link field](https://craftcms.com/docs/5.x/reference/field-types/link.html) (available in Craft CMS 5.3+).
 
-Users can select a **SmartLink** as the link target in any Link field — anywhere a URL, entry, category, or asset would normally appear.
+Choose **SmartLink** in a Link field to pick a smart link for the site you’re editing. The picker shows links enabled both globally and on that site. A blank post date makes a link available immediately. A future post date keeps it out of the picker until that time, and it disappears when it expires.
+
+If a selected link later becomes disabled, scheduled or expired, you can still save the page with that selection, replace it or clear it. Keeping the selection lets you pause a campaign without editing every page that links to it.
 
 ### Value Format
 
