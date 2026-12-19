@@ -132,6 +132,12 @@ These two shortcuts support plain handles. Aliases, nested paths, counts and cus
 
 Omit `with()` when you only need link titles or URLs. Without an explicit request, each link looks up a relation on first access and reuses the result.
 
+### Changing the Author or Image in PHP
+
+If you reuse a smart link, set `authorId` or `imageId` before you read the new relation. The next call to `getAuthor()` or `getImage()` looks up the new ID, even if you loaded the original with `with()`. Setting the ID to `null` clears the relation.
+
+Repeated reads with the same ID return the same object or `null`. If a save fails validation, the getters still reflect your edits. Query the link again by ID and site to check what Craft saved.
+
 ## Standard Craft Parameters
 
 All standard Craft element query parameters work on `SmartLinkQuery`. Commonly used ones:

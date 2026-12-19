@@ -202,8 +202,11 @@ class SmartLink extends Element
      */
     private \craft\elements\Asset|false|null $_image = null;
 
-    /** @var array<string, int|null> IDs tracked only for explicitly requested snapshots. */
-    private array $eagerRelationIds = [];
+    // Remember the lookup ID even on a miss. Only eager snapshots reset on clone.
+    private ?int $cachedAuthorId = null;
+    private ?int $cachedImageId = null;
+    private bool $eagerAuthor = false;
+    private bool $eagerImage = false;
 
     /**
      * @inheritdoc
@@ -216,10 +219,12 @@ class SmartLink extends Element
         }
 
         if ($handle === 'author') {
-            $this->eagerRelationIds['author'] = $this->authorId;
+            $this->eagerAuthor = true;
+            $this->cachedAuthorId = $this->authorId;
             $this->_author = $elements[0] ?? false;
         } elseif ($handle === 'image') {
-            $this->eagerRelationIds['image'] = $this->imageId;
+            $this->eagerImage = true;
+            $this->cachedImageId = $this->imageId;
             $this->_image = $elements[0] ?? false;
         }
     }
@@ -230,10 +235,10 @@ class SmartLink extends Element
     public function __clone()
     {
         parent::__clone();
-        if (array_key_exists('author', $this->eagerRelationIds)) {
+        if ($this->eagerAuthor) {
             $this->_author = null;
         }
-        if (array_key_exists('image', $this->eagerRelationIds)) {
+        if ($this->eagerImage) {
             $this->_image = null;
         }
     }
@@ -651,14 +656,12 @@ class SmartLink extends Element
      */
     public function getAuthor(): ?User
     {
-        if (array_key_exists('author', $this->eagerRelationIds) && $this->eagerRelationIds['author'] !== $this->authorId) {
-            $this->eagerRelationIds['author'] = $this->authorId;
-            $this->_author = null;
-        }
-        if ($this->_author === null) {
-            $this->_author = $this->authorId
-                ? (User::find()->id($this->authorId)->one() ?? false)
+        $id = $this->authorId;
+        if ($this->_author === null || $this->cachedAuthorId !== $id) {
+            $this->_author = $id
+                ? (User::find()->id($id)->one() ?? false)
                 : false;
+            $this->cachedAuthorId = $id;
         }
 
         return $this->_author ?: null;
@@ -671,14 +674,12 @@ class SmartLink extends Element
      */
     public function getImage(): ?\craft\elements\Asset
     {
-        if (array_key_exists('image', $this->eagerRelationIds) && $this->eagerRelationIds['image'] !== $this->imageId) {
-            $this->eagerRelationIds['image'] = $this->imageId;
-            $this->_image = null;
-        }
-        if ($this->_image === null) {
-            $this->_image = $this->imageId
-                ? (\craft\elements\Asset::find()->id($this->imageId)->one() ?? false)
+        $id = $this->imageId;
+        if ($this->_image === null || $this->cachedImageId !== $id) {
+            $this->_image = $id
+                ? (\craft\elements\Asset::find()->id($id)->one() ?? false)
                 : false;
+            $this->cachedImageId = $id;
         }
 
         return $this->_image ?: null;
@@ -1390,10 +1391,6 @@ class SmartLink extends Element
             if (!$this->authorId) {
                 $this->authorId = Craft::$app->user->id;
             }
-            // A default or override can invalidate the source's cached author on this clone.
-            if ($this->authorId !== $this->duplicateOf->authorId) {
-                $this->_author = null;
-            }
             if (!$this->postDate) {
                 $this->postDate = new \DateTime();
             }
@@ -1415,9 +1412,12 @@ class SmartLink extends Element
             $this->slug = $this->propagatingFrom->slug;
             if ($this->authorId !== $this->propagatingFrom->authorId) {
                 $this->authorId = $this->propagatingFrom->authorId;
-                // A before-save listener may have cached the old author or a missing one.
+                // Reuse the initiating listener's lookup without forcing a cold read.
                 $author = $this->propagatingFrom->_author;
-                $this->_author = $author instanceof User && $author->id === $this->authorId ? $author : null;
+                if ($author instanceof User && $author->id === $this->authorId) {
+                    $this->_author = $author;
+                    $this->cachedAuthorId = $this->authorId;
+                }
             }
             $this->postDate = $this->propagatingFrom->postDate;
         }

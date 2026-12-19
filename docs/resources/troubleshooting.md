@@ -6,6 +6,14 @@ Common issues encountered when setting up and using SmartLink Manager, with step
 
 Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
 
+## Why does my integration still show the previous author or image?
+
+Older versions could return the previous user, image or an empty result after your code changed the ID on a smart link it had already read. Search indexing could also read the image during an earlier save.
+
+Update SmartLink Manager and [read the relation again](../developers/element-queries.md#changing-the-author-or-image-in-php) after assigning the new ID. If the result still looks wrong, check that the save succeeded and reload the link for the site you edited. The author is shared across sites, but each site can have its own image.
+
+If the correct image appears on the link but search still finds the old filename, rebuild Craft’s search index. Changing only the image can leave the previous keywords in place.
+
 ## Why did the author or post date change after I edited a copy?
 
 On older versions, [duplicating a smart link](../feature-tour/smart-links.md#duplicating-a-smart-link) on a multi-site installation could leave a missing author or post date blank in storage. An integration that saved the returned copy could then fill in those fields even if it only changed the title.
