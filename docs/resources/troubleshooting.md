@@ -6,6 +6,12 @@ Common issues encountered when setting up and using SmartLink Manager, with step
 
 Check that your account **Language** is Norwegian Bokmål. Changing the formatting locale alone leaves the interface language unchanged. If you use custom translations, check the [Bokmål override path](translations.md) for this plugin. Shared controls use `translations/nb/lindemannrock-base.php`.
 
+## Why does Duplicate fail on a secondary site?
+
+If Craft reports validation errors when you duplicate a link from a secondary site, an older version of SmartLink Manager may have tried to reuse the original slug. Update the plugin and refresh the list. You can [duplicate the link](../feature-tour/smart-links.md#duplicating-a-smart-link) from the site you’re editing without changing the original URL.
+
+If you selected several links, check which copies already exist before retrying. A copy may already be live on other sites. Retry only the missing links. If **Duplicate** is unavailable, ask an administrator to check your permission to create smart links and edit the selected site.
+
 ## A disabled link still opens its destination
 
 On a single-site installation, an older version could report “Statuses updated.” while leaving the selected links live. Update SmartLink Manager and refresh the Smart Links list. Select any links that should be off but are still enabled, choose **Set status** → **Disabled**, then refresh again to confirm. The update can’t recover which links you previously selected.

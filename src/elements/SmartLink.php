@@ -1342,96 +1342,73 @@ class SmartLink extends Element
             }
         }
         
-        // Handle duplication
-        if ($this->duplicateOf instanceof SmartLink && !$this->id) {
-
-            // Only generate unique slug on the primary site
-            // For other sites, slug will be the same
-            $primarySiteId = Craft::$app->sites->getPrimarySite()->id;
-
-            if ($this->siteId === $primarySiteId || !$this->propagating) {
-                // Ensure duplicateOf has its content loaded
-                if (!$this->duplicateOf->fallbackUrl) {
-                    $this->duplicateOf->loadContent();
-                }
-
-                // Copy required fields if not set
-                if (!$this->title && $this->duplicateOf->title) {
-                    $this->title = $this->duplicateOf->title;
-                }
-                if (!$this->fallbackUrl && $this->duplicateOf->fallbackUrl) {
-                    $this->fallbackUrl = $this->duplicateOf->fallbackUrl;
-                }
-                
-                // Copy all URL fields
-                if (!$this->iosUrl && $this->duplicateOf->iosUrl) {
-                    $this->iosUrl = $this->duplicateOf->iosUrl;
-                }
-                if (!$this->androidUrl && $this->duplicateOf->androidUrl) {
-                    $this->androidUrl = $this->duplicateOf->androidUrl;
-                }
-                if (!$this->huaweiUrl && $this->duplicateOf->huaweiUrl) {
-                    $this->huaweiUrl = $this->duplicateOf->huaweiUrl;
-                }
-                if (!$this->amazonUrl && $this->duplicateOf->amazonUrl) {
-                    $this->amazonUrl = $this->duplicateOf->amazonUrl;
-                }
-                if (!$this->windowsUrl && $this->duplicateOf->windowsUrl) {
-                    $this->windowsUrl = $this->duplicateOf->windowsUrl;
-                }
-                if (!$this->macUrl && $this->duplicateOf->macUrl) {
-                    $this->macUrl = $this->duplicateOf->macUrl;
-                }
-                if (!$this->description && $this->duplicateOf->description) {
-                    $this->description = $this->duplicateOf->description;
-                }
-                if (!$this->imageId && $this->duplicateOf->imageId) {
-                    $this->imageId = $this->duplicateOf->imageId;
-                }
-                if (!$this->imageSize && $this->duplicateOf->imageSize) {
-                    $this->imageSize = $this->duplicateOf->imageSize;
-                }
-                
-                // Set author and post date
-                if (!$this->authorId) {
-                    $this->authorId = Craft::$app->user->id;
-                }
-                if (!$this->postDate) {
-                    $this->postDate = new \DateTime();
-                }
-                
-                // Generate unique slug only on primary site
-                if ($this->siteId === $primarySiteId) {
-                    $baseSlug = SlugHandleHelper::normalizeSlug($this->duplicateOf->slug ?: $this->slug, (string)$this->title);
-                    $this->slug = SlugHandleHelper::makeUnique(SmartLinkRecord::tableName(), 'slug', $baseSlug);
-                    
-                    // Store the generated slug so other sites can use it
-                    self::$_generatedSlug = $this->slug;
-                }
-            } else {
-                // For non-primary sites during propagation, use the generated slug
-                if (isset(self::$_generatedSlug)) {
-                    $this->slug = self::$_generatedSlug;
-                }
+        // Craft validates the initiating clone before assigning its ID, regardless of site.
+        if ($this->duplicateOf instanceof self && !$this->id) {
+            // Ensure duplicateOf has its content loaded
+            if (!$this->duplicateOf->fallbackUrl) {
+                $this->duplicateOf->loadContent();
             }
+
+            // Copy required fields if not set
+            if (!$this->title && $this->duplicateOf->title) {
+                $this->title = $this->duplicateOf->title;
+            }
+            if (!$this->fallbackUrl && $this->duplicateOf->fallbackUrl) {
+                $this->fallbackUrl = $this->duplicateOf->fallbackUrl;
+            }
+
+            // Copy all URL fields
+            if (!$this->iosUrl && $this->duplicateOf->iosUrl) {
+                $this->iosUrl = $this->duplicateOf->iosUrl;
+            }
+            if (!$this->androidUrl && $this->duplicateOf->androidUrl) {
+                $this->androidUrl = $this->duplicateOf->androidUrl;
+            }
+            if (!$this->huaweiUrl && $this->duplicateOf->huaweiUrl) {
+                $this->huaweiUrl = $this->duplicateOf->huaweiUrl;
+            }
+            if (!$this->amazonUrl && $this->duplicateOf->amazonUrl) {
+                $this->amazonUrl = $this->duplicateOf->amazonUrl;
+            }
+            if (!$this->windowsUrl && $this->duplicateOf->windowsUrl) {
+                $this->windowsUrl = $this->duplicateOf->windowsUrl;
+            }
+            if (!$this->macUrl && $this->duplicateOf->macUrl) {
+                $this->macUrl = $this->duplicateOf->macUrl;
+            }
+            if (!$this->description && $this->duplicateOf->description) {
+                $this->description = $this->duplicateOf->description;
+            }
+            if (!$this->imageId && $this->duplicateOf->imageId) {
+                $this->imageId = $this->duplicateOf->imageId;
+            }
+            if (!$this->imageSize && $this->duplicateOf->imageSize) {
+                $this->imageSize = $this->duplicateOf->imageSize;
+            }
+
+            // Set author and post date
+            if (!$this->authorId) {
+                $this->authorId = Craft::$app->user->id;
+            }
+            if (!$this->postDate) {
+                $this->postDate = new \DateTime();
+            }
+
+            $baseSlug = SlugHandleHelper::normalizeSlug($this->duplicateOf->slug ?: $this->slug, (string)$this->title);
+            $this->slug = SlugHandleHelper::makeUnique(SmartLinkRecord::tableName(), 'slug', $baseSlug);
         }
-        
+
         return parent::beforeValidate();
     }
-    
-    /**
-     * @var string|null Temporary storage for generated slug during duplication
-     */
-    private static ?string $_generatedSlug = null;
     
     /**
      * @inheritdoc
      */
     public function beforeSave(bool $isNew): bool
     {
-        // If we have a generated slug and this is a propagating save, use it
-        if (isset(self::$_generatedSlug) && $this->propagating && !$isNew) {
-            $this->slug = self::$_generatedSlug;
+        // Craft clones each localized source separately, with its original slug.
+        if ($this->duplicateOf instanceof self && $this->propagatingFrom instanceof self) {
+            $this->slug = $this->propagatingFrom->slug;
         }
 
         // During propagateAll Craft copies a local switch onto a clone before
@@ -1492,14 +1469,7 @@ class SmartLink extends Element
 
             // Save non-translatable fields to main table
             $record->title = $this->title;
-
-            // Use the generated slug if available during duplication
-            if (isset(self::$_generatedSlug) && $this->duplicateOf) {
-                $record->slug = self::$_generatedSlug;
-            } else {
-                $record->slug = $this->slug;
-            }
-
+            $record->slug = $this->slug;
             $record->authorId = $this->authorId;
             $record->postDate = $this->postDate ? DateTimeHelper::toIso8601($this->postDate) : null;
             $record->dateExpired = $this->dateExpired ? DateTimeHelper::toIso8601($this->dateExpired) : null;
@@ -1631,11 +1601,6 @@ class SmartLink extends Element
 
         parent::afterPropagate($isNew);
         $this->savedEnabled = $this->enabled;
-        
-        // Clear the generated slug after propagation is complete
-        if ($isNew && $this->duplicateOf) {
-            self::$_generatedSlug = null;
-        }
     }
 
     /**

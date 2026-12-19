@@ -33,6 +33,14 @@ The edit screen has these main fields:
 | **QR Code Enabled** | Whether the QR code endpoint is active for this link |
 | **Hide Title** | Controls whether the title is shown on the QR display page |
 
+## Duplicating a Smart Link
+
+To reuse a campaign’s destinations, select one or more links in **SmartLink Manager** and choose **Actions → Duplicate**. You need permission to create smart links and, on a multi-site installation, to edit the site you’re viewing.
+
+Each selected link gets one copy with a new slug shared across sites. For example, if `launch` and `launch-1` are taken, duplicating `launch` from the German site creates `launch-2`. The German and English versions keep their own titles and destinations. Existing references still point to the original.
+
+**Check where the original is live before you duplicate it.** The copy can go live immediately on every site where the original is live, including sites you can’t edit. If the new campaign should run only in German, check the other sites with an editor who has access before making the copy. For a campaign that must stay private while you prepare it, start with a new disabled link instead.
+
 ## Platform-Specific URLs
 
 The core of a smart link is its platform URL table. Add a URL for any platform you want to target:
