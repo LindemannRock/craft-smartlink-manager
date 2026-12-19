@@ -18,6 +18,25 @@ Older versions could return the previous user, image or an empty result after yo
 
 Update SmartLink Manager and [read the relation again](../developers/element-queries.md#changing-the-author-or-image-in-php) after assigning the new ID. If the result still looks wrong, check that the save succeeded and reload the link for the site you edited. The author is shared across sites, but each site can have its own image.
 
+## Why does search still find a previous title?
+
+Switch to the site you searched and open the smart link by its slug. If the title is correct, let Craft’s queue finish and search again. Try a word that appears only in the new title. A word in the slug, description or image can still match.
+
+Older versions could leave the previous title in Craft’s search index when you changed a translation to match another site’s title. Updating SmartLink Manager prevents new missed updates. It leaves existing search results in place.
+
+To refresh an affected link, a developer can run this in a Craft console command. Replace `123` with the smart link ID and `2` with the affected site ID. This runs Craft’s normal resave process, including save listeners.
+
+```php
+$query = \lindemannrock\smartlinkmanager\elements\SmartLink::find()
+    ->id(123)
+    ->siteId(2)
+    ->status(null);
+
+\Craft::$app->getElements()->resaveElements($query, updateSearchIndex: true);
+```
+
+After any queued work finishes, search on the same site for the new title and for a word unique to the previous title.
+
 ## Why does search still find the old image filename?
 
 Check the image on the site you searched. Each site can use a different image. When you add, replace or remove an image on a smart link, Craft updates the searchable image title and filename. If Craft queued the update, let the queue finish and search again.

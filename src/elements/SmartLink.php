@@ -1529,11 +1529,17 @@ class SmartLink extends Element
             $contentRecord->imageId = $this->imageId;
             $contentRecord->imageSize = $this->imageSize;
 
-            // Compare with this site's stored value before saving resets the record's dirty state.
+            // Craft can remember the shared title from initialization instead of this site's title.
+            // Compare persisted site values before saving resets the record's dirty state.
+            $titleChanged = !$contentRecord->getIsNewRecord() && $contentRecord->isAttributeChanged('title');
             $imageChanged = $contentRecord->isAttributeChanged('imageId', false);
             if (!$contentRecord->save(false)) {
                 $this->logError('Failed to save content record', ['errors' => $contentRecord->getErrors()]);
             } elseif (!$isNew && ElementHelper::shouldTrackChanges($this)) {
+                if ($titleChanged) {
+                    $this->setDirtyAttributes(['title']);
+                }
+
                 $imageAttributes = ['imageTitle', 'imageFilename'];
                 if ($imageChanged) {
                     $this->setDirtyAttributes($imageAttributes);
