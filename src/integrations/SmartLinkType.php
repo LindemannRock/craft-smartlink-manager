@@ -144,6 +144,7 @@ class SmartLinkType extends BaseElementLinkType
             'showSiteMenu' => false,
             // Craft replaces the selector criteria wholesale if modalSettings defines its own.
             'modalSettings' => [
+                'context' => 'modal',
                 'defaultSiteId' => $currentSite->id,
             ],
         ]);

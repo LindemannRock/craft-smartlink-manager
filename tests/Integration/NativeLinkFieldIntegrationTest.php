@@ -27,6 +27,39 @@ use yii\base\Event;
  */
 final class NativeLinkFieldIntegrationTest extends TestCase
 {
+    public function testNativeLinkSelectorKeepsFieldSettingsAndUsesModalContextForChooser(): void
+    {
+        $field = new Link([
+            'types' => ['url', 'smartLink'],
+            'typeSettings' => ['smartLink' => ['sources' => ['*']]],
+        ]);
+        $type = $field->getLinkTypes()['smartLink'];
+        $view = Craft::$app->getView();
+        $mode = $view->getTemplateMode();
+        $view->startJsBuffer();
+        try {
+            $view->setTemplateMode('cp');
+            $type->inputHtml($field, null, 'destination');
+        } finally {
+            $js = $view->clearJsBuffer(false);
+            $view->setTemplateMode($mode);
+        }
+
+        self::assertIsString($js);
+        self::assertSame(1, preg_match('/new Craft\.BaseElementSelectInput\((\{.*?\})\);/s', $js, $matches));
+        $input = json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR);
+        $siteId = Craft::$app->getSites()->getCurrentSite()->id;
+        self::assertSame('field', $input['context']);
+        self::assertNull($input['sources']);
+        self::assertSame(['status' => 'enabled', 'siteId' => $siteId], $input['criteria']);
+        self::assertTrue($input['single']);
+        self::assertSame(1, $input['limit']);
+        self::assertFalse($input['showSiteMenu']);
+        self::assertSame($siteId, $input['modalSettings']['defaultSiteId']);
+        self::assertArrayNotHasKey('criteria', $input['modalSettings']);
+        self::assertSame('modal', $input['modalSettings']['context'] ?? null);
+    }
+
     public function testNativeLinkTypeFormatsAndResolvesSmartLinkValue(): void
     {
         $smartLink = $this->seedSmartLink([
