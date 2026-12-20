@@ -32,6 +32,18 @@ The field returns a `SmartLinkQuery` in Twig. Use `.one()` to get a single eleme
 {% endfor %}
 ```
 
+### Sorting selected links
+
+For multiple selections, `.ids()` and `.all()` follow the saved order, and `.one()` returns the first matching link. An explicit `orderBy()` or `addOrderBy()` takes precedence. Clone the field query if you need a sorted list and the editor’s first choice on the same page.
+
+```twig
+{% set links = entry.smartLinkField %}
+{% set newest = clone(links).orderBy('elements.dateCreated DESC').all() %}
+{% set featured = links.one() %}
+```
+
+Craft uses fixed ordering for lists of two or more IDs. If you replace the IDs with `id([...])`, the new list can determine the order. Clearing the IDs with `id(null)` while fixed ordering is active can return no results. To change membership deliberately, call `fixedOrder(false)` on a clone before changing the IDs, or start a [standalone query](element-queries.md).
+
 ### Frontend Rendering
 
 `SmartLinkField` returns related `SmartLink` elements, so you can render their URLs, images, and QR helpers directly:

@@ -12,7 +12,6 @@ namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
 use craft\base\Element;
-use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\fields\SmartLinkField;
 use lindemannrock\smartlinkmanager\tests\TestCase;
 
@@ -50,6 +49,7 @@ final class SmartLinkFieldGraphqlTest extends TestCase
         self::assertSame('https://example.com/field-one', $resolved['fallbackUrl']);
         self::assertArrayHasKey('url', $resolved);
         self::assertArrayHasKey('qrCodeUrl', $resolved);
+        self::assertNull($definition['resolve']($this->fieldElement([])));
     }
 
     public function testFieldGraphqlResolvesMultipleSmartLinkObjects(): void
@@ -66,7 +66,9 @@ final class SmartLinkFieldGraphqlTest extends TestCase
             'handle' => 'smartLinks',
             'allowMultiple' => true,
         ]);
-        $element = $this->fieldElement([$first->id, $second->id]);
+        $third = $this->seedSmartLink();
+        $expectedIds = [$second->id, $first->id, $third->id];
+        $element = $this->fieldElement($expectedIds);
 
         $definition = $field->getContentGqlType();
         self::assertIsArray($definition);
@@ -76,12 +78,8 @@ final class SmartLinkFieldGraphqlTest extends TestCase
         $resolved = $definition['resolve']($element);
 
         self::assertIsArray($resolved);
-        self::assertCount(2, $resolved);
-        $ids = array_column($resolved, 'id');
-        sort($ids);
-        $expectedIds = [$first->id, $second->id];
-        sort($expectedIds);
-        self::assertSame($expectedIds, $ids);
+        self::assertCount(3, $resolved);
+        self::assertSame($expectedIds, array_column($resolved, 'id'));
     }
 
     /**
@@ -117,9 +115,6 @@ final class SmartLinkFieldGraphqlTestElement extends Element
 
     public function getFieldValue(string $fieldHandle): mixed
     {
-        return SmartLink::find()
-            ->id($this->selectedSmartLinkIds)
-            ->siteId($this->siteId)
-            ->status(null);
+        return $this->selectedSmartLinkIds;
     }
 }

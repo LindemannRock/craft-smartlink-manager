@@ -446,6 +446,12 @@ Use `{siteHandle}` for the most readable and portable troubleshooting path. Nume
 
 ---
 
+## Why are my selected smart links in the wrong order?
+
+Older versions could save multiple selections in creation order, newest first. The original arrangement can’t be recovered automatically. After updating, open the entry, [move the links into the order you want](../feature-tour/smartlink-field.md#choosing-which-link-comes-first), save and reopen it.
+
+If the field looks right but the page shows a different first link, check the template for [explicit sorting](../developers/fields.md#sorting-selected-links). A sort applied to the field query also affects later calls to `.one()` on that query.
+
 ## Why can I see a saved SmartLink but can’t select it again?
 
 Craft’s [Link field](../feature-tour/integrations.md#craft-link-field-integration) keeps an existing selection when the smart link becomes unavailable. Before clearing it, check the site you’re editing, the global and site-specific enabled switches, the post date and the expiry date. You can leave the post date blank.

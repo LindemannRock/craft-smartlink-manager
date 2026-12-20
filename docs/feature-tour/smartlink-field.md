@@ -29,6 +29,12 @@ When you add a SmartLink Field to an entry's field layout, editors can pick from
 | **Allow Multiple** | `bool` | `false` | Whether multiple smart links can be selected |
 | **Selection Label** | `string` | `'Add a smart link'` | The label text shown on the "Add" button |
 
+## Choosing which link comes first
+
+With **Allow Multiple** on, the field saves links in the order you arrange them. For example, to feature the app download ahead of a help page, drag the download link by its **Reorder** handle or choose **Move up** from its action menu. Save the entry and reopen it to check the order.
+
+The first link is the one a template gets with `.one()`. A template can [choose a different sort order](../developers/fields.md#sorting-selected-links). If an older version lost your preferred order, [rearrange the existing links and save again](../resources/troubleshooting.md#why-are-my-selected-smart-links-in-the-wrong-order).
+
 ## Accessing Field Values in Templates
 
 The field returns a `SmartLinkQuery` in Twig. Use `.one()` to get a single element or `.all()` to get a list:

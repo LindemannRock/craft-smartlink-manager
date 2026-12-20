@@ -170,6 +170,9 @@ class SmartLinkField extends Field implements PreviewableFieldInterface
 
         if (is_array($value)) {
             $query->id = array_values(array_filter($value));
+            if (count($query->id) > 1 && count(array_filter($query->id, 'is_numeric')) === count($query->id)) {
+                $query->fixedOrder();
+            }
         } elseif ($value !== '' && $value !== null) {
             $query->id = [$value];
         } else {
