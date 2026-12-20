@@ -34,7 +34,7 @@ Every smart link is a native Craft element with its own slug, status, publish sc
 
 - **[Device Detection](device-detection.md)** — Matomo Device Detector identifies iOS, Android, Huawei, Amazon Fire, Windows, and Mac devices and routes each visitor to the right platform URL.
 
-- **[Integrations](integrations.md)** — Built-in integrations with SEOmatic (Content SEO source and GTM/GA4 data layer events), Redirect Manager (automatic 301 on slug change), and Craft Link Field (SmartLink as a link type).
+- **[Integrations](integrations.md)** — Built-in integrations with SEOmatic (Content SEO source and GTM/GA4 data layer events), Redirect Manager (automatic 301 on slug change), and Craft Link Field (SmartLink as a link type). Developers can [check saved Link references in batches](../developers/fields.md#checking-multiple-smartlink-references).
 
 - **[Dashboard Widgets](dashboard-widgets.md)** — Two Craft dashboard widgets: Analytics Summary and Top Links. Both are configurable by date range and respect user permissions.
 

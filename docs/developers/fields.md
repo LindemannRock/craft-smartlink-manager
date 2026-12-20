@@ -131,3 +131,22 @@ This is separate from the SmartLinkField — it allows editors to pick a smart l
 See [Integrations](../feature-tour/integrations.md) for setup details.
 
 See [Element Queries](element-queries.md) for the full query API.
+
+### Checking multiple SmartLink references
+
+When importing several Link field values for one site, call `SmartLinkType::validateValues(array $values): bool` to check them together. Pass the serialized `value` strings from SmartLink selections. A raw ID, a URL or the whole field array will fail.
+
+```php
+// $field is a Craft Link field configured to allow SmartLink selections.
+$provider = $field->getLinkTypes()['smartLink'];
+$values = ['{smartLink:42@1:url}', '{smartLink:73:url}'];
+$valid = $provider->validateValues($values);
+```
+
+The result is `true` for an empty list or when every reference exists on the current site. If you get `false`, use `validateValue($value, $error)` on individual strings to get a translated error. Craft still uses that single-value check for normal field saves.
+
+Run a separate check for each site. In the control panel, the posted `siteId` takes precedence over the `site` query handle. Otherwise the current Craft site applies, including on the front end and in console commands. Even the first reference above must exist on the site being checked, regardless of `@1`. A label displayed from a fallback site doesn't establish that the local version exists.
+
+Disabled, scheduled and expired links can pass. Deleted links fail. Check publication, picker restrictions and permissions separately before offering a link to an editor.
+
+The provider checks up to 250 distinct IDs per query. Leading zeros and different site suffixes on the same ID add no extra lookups. If an ID exceeds 2,147,483,647, the provider checks the list individually in order. A database range error can propagate just as it would for a single value.

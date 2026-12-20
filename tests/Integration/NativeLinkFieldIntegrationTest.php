@@ -100,6 +100,7 @@ final class NativeLinkFieldIntegrationTest extends TestCase
             $value = $field->normalizeValue($stored, null);
             self::assertSame($stored, $value->serialize());
             self::assertTrue($type->validateValue($stored['value']));
+            self::assertTrue($type->validateValues([$stored['value']]));
             self::assertSame('Download', $value->getLabel());
             self::assertSame($status === 'enabled', SmartLink::find()->id($link->id)->siteId($link->siteId)->status('enabled')->exists());
         }
@@ -153,6 +154,72 @@ final class NativeLinkFieldIntegrationTest extends TestCase
         self::assertStringContainsString('not found', $error);
     }
 
+    /**
+     * @since 5.40.0
+     */
+    public function testBulkValidationRejectsMixedInvalidValuesInScalarOrder(): void
+    {
+        $type = new SmartLinkType();
+        $valid = $type->normalizeValue($this->seedSmartLink());
+        $user = $this->createTestUser('bulk');
+        $missing = '{smartLink:99999999:url}';
+        foreach ([null, false, 1, [$valid], new \stdClass(), '', 'invalid', '{smartLink:1@:url}', "{smartLink:$user->id:url}", '{smartLink:000:url}', $missing] as $invalid) {
+            self::assertFalse($type->validateValues([$valid, $invalid, $valid]));
+        }
+
+        // PostgreSQL raises a range error for IDs that MySQL reports as missing.
+        $outcome = static function(callable $validate): bool|string {
+            try {
+                return $validate();
+            } catch (\yii\db\Exception $e) {
+                self::assertSame('22003', (string)$e->getCode());
+                return '22003';
+            }
+        };
+        foreach (['2147483648', '9223372036854775808', str_repeat('9', 80)] as $id) {
+            $token = "{smartLink:$id:url}";
+            self::assertFalse($type->validateValues([$missing, $token]));
+            self::assertSame(
+                $outcome(fn() => $type->validateValue($token)),
+                $outcome(fn() => $type->validateValues([$valid, $token, null])),
+            );
+        }
+    }
+
+    /**
+     * @since 5.40.0
+     */
+    public function testBulkValidationReadsOnlyDistinctIdsInBatchesWithoutLoadingContent(): void
+    {
+        $type = new SmartLinkType();
+        [$empty] = SmartLinkQueryProbe::observe(static function() use ($type): void {
+            self::assertTrue($type->validateValues([]));
+        });
+        self::assertSame([], $empty);
+
+        $tokens = [];
+        for ($i = 0; $i < 251; $i++) {
+            $link = $this->seedSmartLink();
+            $tokens[] = $type->normalizeValue($link);
+        }
+        $padded = '{smartLink:' . str_repeat('0', 50) . $link->id . '@999999:url}';
+        $repeated = [...array_fill(0, 1000, $padded), "{smartLink:$link->id:url}\n"];
+        foreach ([1 => $repeated, 2 => [...$tokens, $padded]] as $reads => $values) {
+            [$sql, $populated] = SmartLinkQueryProbe::observe(static function() use ($type, $values): void {
+                self::assertTrue($type->validateValues($values));
+            });
+            self::assertSame(0, $populated);
+            self::assertCount($reads, $sql);
+            foreach ($sql as $statement) {
+                self::assertStringStartsWith("select elements.id\n", $statement);
+                self::assertStringNotContainsString('smartlinkmanager_content', $statement);
+                self::assertStringNotContainsString('order by', $statement);
+            }
+        }
+        $tokens[250] = '{smartLink:99999999:url}';
+        self::assertFalse($type->validateValues($tokens));
+    }
+
     public function testValidationUsesCurrentSiteEvenWhenThePickerStoredAnotherSite(): void
     {
         $link = $this->seedSmartLink();
@@ -173,10 +240,11 @@ final class NativeLinkFieldIntegrationTest extends TestCase
         Event::on(SmartLinkQuery::class, SmartLinkQuery::EVENT_BEFORE_PREPARE, $listener);
         try {
             self::assertTrue($type->validateValue($token));
+            self::assertTrue($type->validateValues([$token]));
         } finally {
             Event::off(SmartLinkQuery::class, SmartLinkQuery::EVENT_BEFORE_PREPARE, $listener);
         }
-        self::assertSame([[$link->siteId, null]], $criteria);
+        self::assertSame([[$link->siteId, null], [$link->siteId, null]], $criteria);
     }
 
     public function testSavedChangesRefreshOnlyTheSelectedLinkAcrossFieldInstances(): void
@@ -287,6 +355,7 @@ final class NativeLinkFieldIntegrationTest extends TestCase
         self::assertFalse($type->isValueEmpty($token));
         self::assertTrue($this->smartLinks->deleteSmartLink($link));
         self::assertTrue($type->isValueEmpty($token));
+        self::assertFalse($type->validateValues([$token]));
         [$sql] = SmartLinkQueryProbe::observe(static function() use ($type, $token): void {
             self::assertSame('', $type->linkLabel($token));
             self::assertSame('', $type->renderValue($token));
@@ -294,6 +363,7 @@ final class NativeLinkFieldIntegrationTest extends TestCase
         });
         self::assertSame([], $sql);
         self::assertTrue(Craft::$app->getElements()->restoreElement($link));
+        self::assertTrue($type->validateValues([$token]));
         self::assertSame($link->title, $type->linkLabel($token));
         self::assertTrue(Craft::$app->getElements()->deleteElement($link, true));
         self::assertNull($type->element($token));
@@ -320,6 +390,7 @@ final class NativeLinkFieldIntegrationTest extends TestCase
         $link->title = 'Rejected';
         $link->fallbackUrl = 'ftp://example.com';
         self::assertFalse($this->smartLinks->saveSmartLink($link));
+        self::assertTrue($type->validateValues([$token]));
         self::assertSame($original, $type->element($token));
         $link->fallbackUrl = 'https://example.com';
         $link->on(SmartLink::EVENT_BEFORE_SAVE, static function(ModelEvent $event): void {

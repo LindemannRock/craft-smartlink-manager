@@ -154,6 +154,8 @@ A disabled, scheduled or expired smart link can still pass validation. To hide t
 
 The `SmartLinkType` class is registered automatically when Link Field is installed. There is no additional configuration required.
 
+If your integration checks many saved selections at once, use [bulk validation](../developers/fields.md#checking-multiple-smartlink-references) to avoid looking up the same link repeatedly. Craft continues to validate each field individually when editors save an entry.
+
 ## Servd static cache
 
 When the [Servd Asset Storage](https://plugins.craftcms.com/servd-asset-storage) plugin is installed and enabled, SmartLink Manager automatically purges Servd's static cache for the affected URLs whenever a smart link changes — there's no settings toggle to turn it on.
