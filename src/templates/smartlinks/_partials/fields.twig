@@ -53,6 +53,7 @@
         kind: ['image']
     },
     limit: 1,
+    modalSettings: {context: 'modal'},
     elements: selectedImage ? [selectedImage] : [],
     errors: smartLink.getErrors('imageId'),
     translatable: craft.app.sites.getTotalEditableSites() > 1,
