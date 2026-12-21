@@ -1,33 +1,69 @@
 #!/usr/bin/env bash
-# Read-only SmartLink Manager checks through the workspace's supported PHP runtime.
+# Read-only package checks; the workspace uses its supported DDEV PHP runtime.
 
 set -u
 
 PACKAGE_ROOT="$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)"
 WORKSPACE_ROOT="$(CDPATH= cd -- "$PACKAGE_ROOT/../.." 2>/dev/null && pwd -P)"
 
-if [ "$PACKAGE_ROOT" != "$WORKSPACE_ROOT/plugins/smartlink-manager" ] \
-    || [ ! -f "$WORKSPACE_ROOT/.ddev/config.yaml" ]; then
-    echo "SmartLink Manager pre-commit requires the supported workspace DDEV project." >&2
-    echo "No host-PHP fallback is permitted for this hook." >&2
-    exit 1
+if [ "$PACKAGE_ROOT" = "$WORKSPACE_ROOT/plugins/smartlink-manager" ] \
+    && [ -f "$WORKSPACE_ROOT/.ddev/config.yaml" ]; then
+    if ! command -v ddev >/dev/null 2>&1; then
+        echo "SmartLink Manager is in the workspace, but DDEV is unavailable." >&2
+        echo "Install or start DDEV, then retry; host PHP is not a supported workspace fallback." >&2
+        exit 127
+    fi
+
+    echo "Running SmartLink Manager code quality checks through DDEV..."
+    (
+        cd "$WORKSPACE_ROOT" || exit 1
+        ddev exec "cd plugins/smartlink-manager && composer ci"
+    )
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        echo "SmartLink Manager pre-commit checks failed in DDEV (exit $status)." >&2
+        exit "$status"
+    fi
+
+    echo "SmartLink Manager pre-commit checks passed."
+    exit 0
 fi
 
-if ! command -v ddev >/dev/null 2>&1; then
-    echo "SmartLink Manager is in the workspace, but DDEV is unavailable." >&2
-    echo "Install or start DDEV, then retry the commit." >&2
+cd "$PACKAGE_ROOT" || {
+    echo "Unable to enter the SmartLink Manager package directory." >&2
+    exit 1
+}
+
+if ! command -v php >/dev/null 2>&1; then
+    echo "Standalone SmartLink Manager checks require PHP, but it is unavailable." >&2
+    exit 127
+fi
+if ! command -v composer >/dev/null 2>&1; then
+    echo "Standalone SmartLink Manager checks require Composer, but it is unavailable." >&2
     exit 127
 fi
 
-echo "Running SmartLink Manager code quality checks through DDEV..."
-(
-    cd "$WORKSPACE_ROOT" || exit 1
-    ddev exec "cd plugins/smartlink-manager && composer ci"
-)
+echo "Validating standalone Composer platform requirements..."
+composer check-platform-reqs --no-interaction
 status=$?
-
 if [ "$status" -ne 0 ]; then
-    echo "SmartLink Manager pre-commit checks failed in DDEV (exit $status)." >&2
+    echo "Standalone Composer platform validation failed (exit $status)." >&2
+    exit "$status"
+fi
+
+echo "Validating standalone quality-tool compatibility..."
+php scripts/check-quality-platform.php
+status=$?
+if [ "$status" -ne 0 ]; then
+    echo "Standalone quality-tool validation failed (exit $status)." >&2
+    exit "$status"
+fi
+
+echo "Running standalone SmartLink Manager code quality checks..."
+composer ci
+status=$?
+if [ "$status" -ne 0 ]; then
+    echo "SmartLink Manager pre-commit checks failed (exit $status)." >&2
     exit "$status"
 fi
 
