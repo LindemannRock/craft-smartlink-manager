@@ -111,6 +111,10 @@ Smart links support four statuses, matching the standard Craft element lifecycle
 
 To pause one link, open it on the affected site, turn **Enabled** off and save. To pause several links, select them in the Smart Links list and choose **Set status** → **Disabled**. Refresh the list to confirm their status. Choose **Enabled** to resume the campaign. The original launch and expiry dates still apply.
 
+On a multisite installation, **Disabled** changes only the selected site. If two editors resume a paused campaign on different sites, both selected sites can go live. Other sites stay off until you enable them.
+
+If someone pauses or resumes a campaign before you submit your edits, leave **Enabled** untouched to keep their change. Coordinate destination edits with other editors because saving an older form can replace their URLs. If a [status change fails](../resources/troubleshooting.md#the-status-could-not-be-updated), check which sites still need attention.
+
 If you add a second Craft site, links you paused on the original site stay off on both sites. Editing a title or resaving the links won’t restart a campaign. To resume it in one language, select that site in the Smart Links list and choose **Enabled**. Repeat on each additional site where the campaign should run. Links that were already live still follow their usual site propagation rules.
 
 Existing Craft Link fields can keep their references. Visitors who follow a disabled, pending or expired link go to the configured **404 Redirect URL**, and public QR requests return 404. [Check a disabled link](../resources/troubleshooting.md#a-disabled-link-still-opens-its-destination) if it still opens the campaign.

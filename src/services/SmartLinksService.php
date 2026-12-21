@@ -10,11 +10,14 @@ namespace lindemannrock\smartlinkmanager\services;
 
 use Craft;
 use craft\base\Component;
+use craft\db\Table;
 use craft\services\Elements;
 use lindemannrock\base\helpers\PluginHelper;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
+use lindemannrock\smartlinkmanager\elements\db\SmartLinkQuery;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\events\SmartLinkEvent;
+use lindemannrock\smartlinkmanager\exceptions\SmartLinkConflictException;
 use lindemannrock\smartlinkmanager\models\DeviceInfo;
 use lindemannrock\smartlinkmanager\records\SmartLinkRecord;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
@@ -54,6 +57,107 @@ class SmartLinksService extends Component
 
     // Public Methods
     // =========================================================================
+
+    /**
+     * Reopen one site. The optional editor receives current content under the lock.
+     * The caller is responsible for authorization. False means the save was rejected.
+     *
+     * @param null|callable(SmartLink):void $edit
+     * @throws SmartLinkConflictException Start again in a fresh transaction.
+     * @since 5.40.0
+     */
+    public function reopenSmartLink(int $id, int $siteId, ?callable $edit = null): bool
+    {
+        return $this->changeStatus($id, $siteId, function(SmartLink $link) use ($edit, $id, $siteId) {
+            if (!$edit && $link->enabled && $link->getEnabledForSite()) {
+                return true;
+            }
+            if ($edit) {
+                $edit($link);
+                if ($link->id !== $id || $link->siteId !== $siteId) {
+                    throw new \InvalidArgumentException('A reopening cannot change the selected link or site.');
+                }
+            }
+            $link->enabled = true;
+            $link->setEnabledForSite(true);
+            return $this->saveSmartLink($link);
+        }, editsContent: $edit !== null);
+    }
+
+    /**
+     * Serialize the decision before Craft reads either switch. Each item owns
+     * only its transaction level, including validation and after-save listeners.
+     *
+     * @internal
+     * @param callable(SmartLink):bool $change
+     * @throws SmartLinkConflictException
+     * @since 5.40.0
+     */
+    public function changeStatus(int $id, int $siteId, callable $change, bool $editsContent = false): bool
+    {
+        $db = Craft::$app->getDb();
+        return $db->useMaster(fn() => $db->noCache(function() use ($id, $siteId, $change, $editsContent, $db) {
+            $transaction = $db->beginTransaction();
+            $level = $transaction->getLevel();
+            try {
+                $link = $this->lockVariant($id, $siteId, $level > 1, $editsContent);
+                return $link->withStatusChange(function(SmartLink $link) use ($change, $transaction) {
+                    if (!$change($link)) {
+                        return false;
+                    }
+                    $transaction->commit();
+                    return true;
+                });
+            } finally {
+                if ($transaction->getLevel() === $level) {
+                    $transaction->rollBack();
+                }
+            }
+        }));
+    }
+
+    private function lockVariant(int $id, int $siteId, bool $nested, bool $editsContent): SmartLink
+    {
+        $db = Craft::$app->getDb();
+        $row = $db->createCommand('SELECT [[enabled]] FROM ' . Table::ELEMENTS .
+            ' WHERE [[id]]=:id AND [[type]]=:type AND [[dateDeleted]] IS NULL AND [[archived]]=FALSE' .
+            ' AND [[draftId]] IS NULL AND [[revisionId]] IS NULL FOR UPDATE',
+            [':id' => $id, ':type' => SmartLink::class])->queryOne();
+        if (!$row || !Craft::$app->getSites()->getSiteById($siteId)) {
+            throw new SmartLinkConflictException('The link or site is no longer available.');
+        }
+
+        /** @var SmartLinkQuery $query */
+        $query = SmartLink::find()->id($id)->siteId($siteId)->status(null)->ignorePlaceholders();
+        if ($nested && $db->getIsMysql()) {
+            // A savepoint cannot advance an existing consistent read. Craft
+            // compares ordinary records for the origin AND propagated sites.
+            $sql = 'SELECT [[id]], [[siteId]], [[enabled]] FROM ' . Table::ELEMENTS_SITES .
+                ' WHERE [[elementId]]=:id ORDER BY [[siteId]]';
+            $current = $db->createCommand($sql . ' FOR UPDATE', [':id' => $id])->queryAll();
+            $visible = $db->createCommand($sql, [':id' => $id])->queryAll();
+            $snapshot = (clone $query)->one();
+            if ($visible !== $current || !$snapshot || $snapshot->enabled !== (bool)$row['enabled']) {
+                throw new SmartLinkConflictException('The transaction has an outdated view of publication.');
+            }
+            $link = $query->oneForUpdate();
+            // A destination set back to its snapshot value can look clean to
+            // ActiveRecord. Only compare URLs when the caller is editing them.
+            if ($editsContent && $link) {
+                $urls = ['fallbackUrl', 'iosUrl', 'androidUrl', 'huaweiUrl', 'amazonUrl', 'windowsUrl', 'macUrl'];
+                if ($snapshot->getAttributes($urls) !== $link->getAttributes($urls)) {
+                    throw new SmartLinkConflictException('The transaction has an outdated view of the destinations.');
+                }
+            }
+        } else {
+            $link = $query->one();
+        }
+        if (!$link || $link->id !== $id || $link->siteId !== $siteId || !$link->siteSettingsId ||
+            !in_array($siteId, $link->getSupportedSites(), true)) {
+            throw new SmartLinkConflictException('The selected variant has changed.');
+        }
+        return $link;
+    }
 
     /**
      * Save a smart link

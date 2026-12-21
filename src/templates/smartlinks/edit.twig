@@ -5,6 +5,7 @@
 {% set plugin = craft.app.plugins.getPlugin('smartlink-manager') %}
 
 {% set title = smartLink.id ? smartLink.title : "New {singularName}"|t('smartlink-manager', {singularName: smartlinkHelper.displayName}) %}
+{% set effectiveEnabled = smartLink.enabled and smartLink.getEnabledForSite() %}
 {% set fullPageForm = true %}
 {% set selectedSubnavItem = 'links' %}
 {% set saveShortcutRedirect = 'smartlink-manager/smartlinks/{id}' %}
@@ -242,6 +243,8 @@
     <input type="hidden" name="action" value="smartlink-manager/smartlinks/save">
     {{ redirectInput('smartlink-manager') }}
     {% if smartLink.id %}
+        {{ hiddenInput('originalSiteId', smartLink.siteId) }}
+        {{ hiddenInput('originalEnabled', (originalEnabled ?? effectiveEnabled) ? '1' : '0') }}
         <input type="hidden" name="smartLinkId" value="{{ smartLink.id }}">
         <input type="hidden" name="id" value="{{ smartLink.id }}">
     {% endif %}
@@ -352,7 +355,7 @@
             label: "Enabled"|t('smartlink-manager'),
             id: 'enabled',
             name: 'enabled',
-            on: smartLink.enabled and smartLink.getEnabledForSite()
+            on: submittedEnabled ?? effectiveEnabled
         }) }}
 
         {% if canViewAnalytics and craft.smartLinks.settings.enableAnalytics %}

@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'Are you sure you want to delete the selected smart links?',
     'Smart links deleted.' => 'Smart links deleted.',
     'Smart links restored.' => 'Smart links restored.',
+    'Status updated.' => 'Status updated.',
+    'Statuses updated.' => 'Statuses updated.',
+    'Status updated, with some failures due to validation errors.' => 'Status updated, with some failures due to validation errors.',
+    'Could not update status due to a validation error.' => 'Could not update status due to a validation error.',
+    'Could not update statuses due to validation errors.' => 'Could not update statuses due to validation errors.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'One or more statuses could not be updated. Reload the page and try again.',
     'Some smart links restored.' => 'Some smart links restored.',
     'Smart links not restored.' => 'Smart links not restored.',
     'Add a smart link' => 'Add a smart link',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'Smart link saved.',
+    'The status could not be updated. Reload the page and try again.' => 'The status could not be updated. Reload the page and try again.',
     'Couldn\'t save smart link.' => 'Couldn\'t save smart link.',
     'Error saving smart link: {error}' => 'Error saving smart link: {error}',
     'Could not save smart link.' => 'Could not save smart link.',

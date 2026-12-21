@@ -14,7 +14,6 @@ use craft\db\Query;
 use craft\elements\actions\Delete;
 use craft\elements\actions\Duplicate;
 use craft\elements\actions\Restore;
-use craft\elements\actions\SetStatus;
 use craft\elements\db\EagerLoadPlan;
 use craft\elements\db\ElementQueryInterface;
 use craft\elements\User;
@@ -27,6 +26,7 @@ use lindemannrock\base\helpers\ContentSafetyHelper;
 use lindemannrock\base\helpers\DateFormatHelper;
 use lindemannrock\base\helpers\SlugHandleHelper;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
+use lindemannrock\smartlinkmanager\elements\actions\SetStatusAction;
 use lindemannrock\smartlinkmanager\elements\db\SmartLinkQuery;
 use lindemannrock\smartlinkmanager\elements\db\SmartLinkRelationPlan;
 use lindemannrock\smartlinkmanager\records\SmartLinkContentRecord;
@@ -459,7 +459,7 @@ class SmartLink extends Element
         $actions = [];
 
         // Set Status
-        $actions[] = SetStatus::class;
+        $actions[] = SetStatusAction::class;
 
         // Delete
         $actions[] = Craft::$app->elements->createAction([
@@ -745,6 +745,32 @@ class SmartLink extends Element
 
     /** @var array<int, false>|null Siblings that must be saved off before a global enable can commit. */
     private ?array $pendingSiteDisables = null;
+
+    /**
+     * A listener may retain the freshly loaded instance even after a failed save.
+     *
+     * @internal
+     * @since 5.40.0
+     */
+    public function withStatusChange(callable $change): bool
+    {
+        $global = $this->enabled;
+        $local = $this->getEnabledForSite();
+        $scenario = $this->getScenario();
+        $dirty = $this->getDirtyAttributes();
+        $saved = false;
+        try {
+            return $saved = $change($this);
+        } finally {
+            if (!$saved) {
+                $this->pendingSiteDisables = null;
+                $this->savedEnabled = $this->enabled = $global;
+                parent::setEnabledForSite($local);
+                $this->setScenario($scenario);
+                $this->setDirtyAttributes($dirty, false);
+            }
+        }
+    }
 
     /**
      * @inheritdoc

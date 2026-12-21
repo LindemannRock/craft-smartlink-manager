@@ -15,6 +15,7 @@ use lindemannrock\base\helpers\AssetVolumeHelper;
 use lindemannrock\base\helpers\CpNavHelper;
 use lindemannrock\logginglibrary\traits\LoggingTrait;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
+use lindemannrock\smartlinkmanager\exceptions\SmartLinkConflictException;
 use lindemannrock\smartlinkmanager\SmartLinkManager;
 use yii\web\Response;
 
@@ -172,6 +173,10 @@ class SmartlinksController extends Controller
             $variables['title'] = Craft::t('smartlink-manager', 'Create a new smart link');
         }
 
+        if (Craft::$app->getRequest()->getIsPost()) {
+            $variables['originalEnabled'] = $this->originalEnabled($smartLink);
+            $variables['submittedEnabled'] = $this->submittedEnabled();
+        }
         $variables['smartLink'] = $smartLink;
         $variables['fullPageForm'] = true;
         $variables['saveShortcutRedirect'] = 'smartlink-manager/smartlinks/{id}';
@@ -249,93 +254,17 @@ class SmartlinksController extends Controller
                 $smartLink->siteId = $siteId;
             }
 
-            // Set non-translatable attributes (main table)
-            $smartLink->title = $request->getBodyParam('title');
-            $smartLink->slug = $request->getBodyParam('slug');
-            $smartLink->description = $request->getBodyParam('description');
-
-            // Handle authorId - elementSelectField returns an array
-            $authorIds = $request->getBodyParam('authorId');
-            $smartLink->authorId = is_array($authorIds) ? ($authorIds[0] ?? null) : $authorIds;
-            $trackAnalytics = $request->getBodyParam('trackAnalytics');
-            if ($trackAnalytics !== null) {
-                $smartLink->trackAnalytics = (bool)$trackAnalytics;
+            try {
+                $saved = $this->saveEditorLink($smartLink);
+            } catch (SmartLinkConflictException) {
+                $this->applyForm($smartLink);
+                return $this->asModelFailure(
+                    $smartLink,
+                    Craft::t('smartlink-manager', 'The status could not be updated. Reload the page and try again.'),
+                    'smartLink',
+                );
             }
-            $smartLink->hideTitle = (bool)$request->getBodyParam('hideTitle');
-
-            $settings = SmartLinkManager::$plugin->getSettings();
-            $smartLink->qrCodeEnabled = (bool)$request->getBodyParam('qrCodeEnabled');
-            $smartLink->qrCodeSize = $request->getBodyParam('qrCodeSize') ?: $settings->defaultQrSize;
-
-            // Fix color values - ensure they have # prefix, or set to null if empty
-            $qrCodeColor = $request->getBodyParam('qrCodeColor');
-            $smartLink->qrCodeColor = $qrCodeColor ? (strpos($qrCodeColor, '#') === 0 ? $qrCodeColor : '#' . $qrCodeColor) : null;
-
-            $qrCodeBgColor = $request->getBodyParam('qrCodeBgColor');
-            $smartLink->qrCodeBgColor = $qrCodeBgColor ? (strpos($qrCodeBgColor, '#') === 0 ? $qrCodeBgColor : '#' . $qrCodeBgColor) : null;
-
-            // QR code eye color (can be empty)
-            $qrCodeEyeColor = $request->getBodyParam('qrCodeEyeColor');
-            $smartLink->qrCodeEyeColor = $qrCodeEyeColor ? (strpos($qrCodeEyeColor, '#') === 0 ? $qrCodeEyeColor : '#' . $qrCodeEyeColor) : null;
-
-            // QR code format (empty string means use default, store as null)
-            $qrCodeFormat = $request->getBodyParam('qrCodeFormat');
-            $smartLink->qrCodeFormat = $qrCodeFormat ? $qrCodeFormat : null;
-
-            // Validate qrLogoId server-side against the configured volume + the user's
-            // viewAssets permission. The field's source restriction is client-side only,
-            // so a crafted POST could otherwise embed any asset as the QR logo.
-            $smartLink->qrLogoId = AssetVolumeHelper::validateAssetId(
-                $request->getBodyParam('qrLogoId'),
-                SmartLinkManager::$plugin->getSettings()->qrLogoVolumeUid,
-            );
-
-            // Validate imageId server-side against the configured image volume + the
-            // user's viewAssets permission. The field's source restriction is
-            // client-side only, and the image renders on the public landing page.
-            $smartLink->imageId = AssetVolumeHelper::validateAssetId(
-                $request->getBodyParam('imageId'),
-                SmartLinkManager::$plugin->getSettings()->imageVolumeUid,
-            );
-
-            // Smart Link image size
-            $smartLink->imageSize = $request->getBodyParam('imageSize', 'xl');
-
-            // Handle enabled status - set BEFORE setFieldValuesFromRequest
-            // This is per-site and managed by Craft's element system
-            $enabledParam = $request->getBodyParam('enabled');
-            $enabled = $enabledParam === '1' || $enabledParam === 1 || $enabledParam === true;
-
-            // Set enabled ONLY for the current site being edited
-            $smartLink->setEnabledForSite($enabled);
-
-            // Set translatable attributes (content table) - these need to be set on the element
-            $smartLink->iosUrl = $request->getBodyParam('iosUrl');
-            $smartLink->androidUrl = $request->getBodyParam('androidUrl');
-            $smartLink->huaweiUrl = $request->getBodyParam('huaweiUrl');
-            $smartLink->amazonUrl = $request->getBodyParam('amazonUrl');
-            $smartLink->windowsUrl = $request->getBodyParam('windowsUrl');
-            $smartLink->macUrl = $request->getBodyParam('macUrl');
-            $smartLink->fallbackUrl = $request->getBodyParam('fallbackUrl');
-
-            // Set field values
-            $smartLink->setFieldValuesFromRequest('fields');
-
-            // Handle dates
-            $postDate = $request->getBodyParam('postDate');
-            if ($postDate) {
-                $dateTime = DateTimeHelper::toDateTime($postDate, true);
-                $smartLink->postDate = $dateTime !== false ? $dateTime : null;
-            }
-
-            $expiryDate = $request->getBodyParam('expiryDate');
-            if ($expiryDate) {
-                $dateTime = DateTimeHelper::toDateTime($expiryDate, true);
-                $smartLink->dateExpired = $dateTime !== false ? $dateTime : null;
-            }
-
-            // Save it
-            if (!SmartLinkManager::$plugin->smartLinks->saveSmartLink($smartLink)) {
+            if (!$saved) {
                 $this->logError('Smart link save failed', ['errors' => $smartLink->getErrors()]);
                 // If it's an AJAX request, return JSON response
                 if ($this->request->getAcceptsJson()) {
@@ -395,6 +324,140 @@ class SmartlinksController extends Controller
                 'enabledSites' => $plugin->getEnabledSites(),
                 'analyticsService' => $plugin->analytics,
             ]);
+        }
+    }
+
+    private function originalEnabled(SmartLink $link): ?bool
+    {
+        if ((int)$this->request->getBodyParam('originalSiteId') !== $link->siteId) {
+            return null;
+        }
+
+        return match ($this->request->getBodyParam('originalEnabled')) {
+            '1' => true,
+            '0' => false,
+            default => null,
+        };
+    }
+
+    private function submittedEnabled(): ?bool
+    {
+        $value = $this->request->getBodyParam('enabled');
+        return $value === null ? null : in_array($value, ['1', 1, true], true);
+    }
+
+    private function saveEditorLink(SmartLink &$link): bool
+    {
+        $service = SmartLinkManager::$plugin->smartLinks;
+        $enabled = $this->submittedEnabled();
+        if (!$link->id) {
+            $this->applyForm($link, $enabled ?? false);
+            return $service->saveSmartLink($link);
+        }
+
+        // An unchanged form switch says nothing about the current publication state.
+        $original = $this->originalEnabled($link);
+        $initial = $original ?? ($link->enabled && $link->getEnabledForSite());
+        if ($enabled === null || $enabled === $initial) {
+            $this->applyForm($link);
+            return $service->saveSmartLink($link);
+        }
+        if ($original === null) {
+            throw new SmartLinkConflictException('The original site switch is missing.');
+        }
+
+        return $service->changeStatus($link->id, $link->siteId, function(SmartLink $current) use (&$link, $service, $enabled) {
+            if (!Craft::$app->getElements()->canSave($current, Craft::$app->getUser()->getIdentity())) {
+                throw new \yii\web\ForbiddenHttpException();
+            }
+            $link = $current;
+            $this->applyForm($link, $enabled);
+            return $service->saveSmartLink($link);
+        }, editsContent: true);
+    }
+
+    private function applyForm(SmartLink $smartLink, ?bool $enabled = null): void
+    {
+        $request = Craft::$app->getRequest();
+        // Set non-translatable attributes (main table)
+        $smartLink->title = $request->getBodyParam('title');
+        $smartLink->slug = $request->getBodyParam('slug');
+        $smartLink->description = $request->getBodyParam('description');
+
+        // Handle authorId - elementSelectField returns an array
+        $authorIds = $request->getBodyParam('authorId');
+        $smartLink->authorId = is_array($authorIds) ? ($authorIds[0] ?? null) : $authorIds;
+        $trackAnalytics = $request->getBodyParam('trackAnalytics');
+        if ($trackAnalytics !== null) {
+            $smartLink->trackAnalytics = (bool)$trackAnalytics;
+        }
+        $smartLink->hideTitle = (bool)$request->getBodyParam('hideTitle');
+
+        $settings = SmartLinkManager::$plugin->getSettings();
+        $smartLink->qrCodeEnabled = (bool)$request->getBodyParam('qrCodeEnabled');
+        $smartLink->qrCodeSize = $request->getBodyParam('qrCodeSize') ?: $settings->defaultQrSize;
+
+        // Fix color values - ensure they have # prefix, or set to null if empty
+        $qrCodeColor = $request->getBodyParam('qrCodeColor');
+        $smartLink->qrCodeColor = $qrCodeColor ? (strpos($qrCodeColor, '#') === 0 ? $qrCodeColor : '#' . $qrCodeColor) : null;
+
+        $qrCodeBgColor = $request->getBodyParam('qrCodeBgColor');
+        $smartLink->qrCodeBgColor = $qrCodeBgColor ? (strpos($qrCodeBgColor, '#') === 0 ? $qrCodeBgColor : '#' . $qrCodeBgColor) : null;
+
+        // QR code eye color (can be empty)
+        $qrCodeEyeColor = $request->getBodyParam('qrCodeEyeColor');
+        $smartLink->qrCodeEyeColor = $qrCodeEyeColor ? (strpos($qrCodeEyeColor, '#') === 0 ? $qrCodeEyeColor : '#' . $qrCodeEyeColor) : null;
+
+        // QR code format (empty string means use default, store as null)
+        $qrCodeFormat = $request->getBodyParam('qrCodeFormat');
+        $smartLink->qrCodeFormat = $qrCodeFormat ? $qrCodeFormat : null;
+
+        // Validate qrLogoId server-side against the configured volume + the user's
+        // viewAssets permission. The field's source restriction is client-side only,
+        // so a crafted POST could otherwise embed any asset as the QR logo.
+        $smartLink->qrLogoId = AssetVolumeHelper::validateAssetId(
+            $request->getBodyParam('qrLogoId'),
+            SmartLinkManager::$plugin->getSettings()->qrLogoVolumeUid,
+        );
+
+        // Validate imageId server-side against the configured image volume + the
+        // user's viewAssets permission. The field's source restriction is
+        // client-side only, and the image renders on the public landing page.
+        $smartLink->imageId = AssetVolumeHelper::validateAssetId(
+            $request->getBodyParam('imageId'),
+            SmartLinkManager::$plugin->getSettings()->imageVolumeUid,
+        );
+
+        // Smart Link image size
+        $smartLink->imageSize = $request->getBodyParam('imageSize', 'xl');
+
+        if ($enabled !== null) {
+            $smartLink->setEnabledForSite($enabled);
+        }
+
+        // Set translatable attributes (content table) - these need to be set on the element
+        $smartLink->iosUrl = $request->getBodyParam('iosUrl');
+        $smartLink->androidUrl = $request->getBodyParam('androidUrl');
+        $smartLink->huaweiUrl = $request->getBodyParam('huaweiUrl');
+        $smartLink->amazonUrl = $request->getBodyParam('amazonUrl');
+        $smartLink->windowsUrl = $request->getBodyParam('windowsUrl');
+        $smartLink->macUrl = $request->getBodyParam('macUrl');
+        $smartLink->fallbackUrl = $request->getBodyParam('fallbackUrl');
+
+        // Set field values
+        $smartLink->setFieldValuesFromRequest('fields');
+
+        // Handle dates
+        $postDate = $request->getBodyParam('postDate');
+        if ($postDate) {
+            $dateTime = DateTimeHelper::toDateTime($postDate, true);
+            $smartLink->postDate = $dateTime !== false ? $dateTime : null;
+        }
+
+        $expiryDate = $request->getBodyParam('expiryDate');
+        if ($expiryDate) {
+            $dateTime = DateTimeHelper::toDateTime($expiryDate, true);
+            $smartLink->dateExpired = $dateTime !== false ? $dateTime : null;
         }
     }
 

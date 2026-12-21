@@ -84,6 +84,58 @@ Passing `runValidation: false` skips the initial check only. Craft still validat
 
 ## Re-enabling a smart link on one site
 
-If a link was paused before a second site was added, load it with `status(null)` on the site you want to enable. Call `$smartLink->setEnabledForSite(true)` and save with `SmartLinksService::saveSmartLink()` or Craft’s default `saveElement()`. Only that site turns on. The same rule applies when a queued resave or a before-resave listener sets `enabledForSite` to `true`. A maintenance resave that leaves the switch alone keeps the link paused.
+Starting in 5.40.0, use `reopenSmartLink()` when another editor or worker might enable the same link. Pass the element ID and the site ID. The service takes a lock, loads the current site variant and enables it. The first request after a global pause keeps all other sites off. Later requests can enable additional sites without switching the first one off. Publication dates still apply.
 
-That first Enable needs propagation so Craft can keep the other sites off in the same transaction. If you pass `propagate: false` to `saveElement()`, Craft rolls back the save and returns `false`. Retry with the same element and normal propagation, then check the return value. Once the link is globally enabled, changing one site’s switch leaves the other sites’ switches alone.
+```php
+use lindemannrock\smartlinkmanager\elements\SmartLink;
+use lindemannrock\smartlinkmanager\exceptions\SmartLinkConflictException;
+use lindemannrock\smartlinkmanager\SmartLinkManager;
+
+$links = SmartLinkManager::$plugin->smartLinks;
+
+// Check the caller's permission to edit this link and site first.
+try {
+    $saved = $links->reopenSmartLink($linkId, $siteId);
+} catch (SmartLinkConflictException $conflict) {
+    // Let the transaction owner end this attempt and arrange a fresh retry.
+    throw $conflict;
+}
+if (!$saved) {
+    throw new \RuntimeException('Craft rejected the smart link save.');
+}
+```
+
+To change a destination in the same save, replace the call inside the `try` block with the following. Change only the fields you intend to edit. Leave the identity and site alone. The service sets the switches and saves once.
+
+```php
+$saved = $links->reopenSmartLink($linkId, $siteId, function(SmartLink $current) use ($url) {
+    $current->fallbackUrl = $url;
+});
+```
+
+Without an edit callback, an already enabled site returns `true` without a save. A validation failure or veto returns `false`. Listener exceptions can propagate. If you own an outer transaction, you still own its commit or rollback. Its locks can last until then. On a conflict, finish that transaction, check the link and site still exist, review the current values and retry in a **new transaction**. A MySQL savepoint can still see the old switches. Discard instances retained from a failed or rolled-back attempt.
+
+### Which writers coordinate?
+
+The **Set status** action, deliberate changes to **Enabled** in the editor and `reopenSmartLink()` use the same per-link lock. When the switch is unchanged, the editor keeps the status it reads when processing the submission. It saves content through Craft without taking that lock. Another write between that read and save can still race with it. When two people edit content, the later submission can overwrite earlier edits, including destination URLs. A status-only action preserves destination changes committed before it acquires the lock.
+
+ Replace a load, `setEnabledForSite(true)` and `saveSmartLink()` or `saveElement()` sequence with the call above for concurrent reopening. Ordinary model saves remain available. They can still overwrite a concurrent change, even when the other writer used the lock.
+
+Maintenance resaves that leave the switch alone keep a paused link off. In isolation, an explicit first Enable still needs normal propagation to turn other sites off. Craft returns `false` and rolls back if you skip required propagation. A before-resave listener or a queued resave that sets the switch does not acquire the SmartLink lock. Two competing first Enables can leave both sites off. For explicit requests, run the service operation once per link **inside the worker** and check each result. Queue completion alone cannot confirm that a particular save succeeded.
+
+### Finding the registered action
+
+Refresh indexes opened before the update. Integrations that submit the native Craft class name must use the registered SmartLink action on single-site and multisite installations. Craft checks the exact class. Resolve it for the current source and user.
+
+```php
+$statusClass = null;
+foreach (SmartLink::actions('*') as $action) {
+    $class = is_object($action) ? $action::class : $action;
+    if (is_string($class) && is_a($class, \craft\elements\actions\SetStatus::class, true)) {
+        $statusClass = $class;
+        break;
+    }
+}
+```
+
+Only offer the action if you found it. Each selected link can succeed or fail independently. Check the action message as well as the return value before retrying any selection. If you submit an existing editor form, preserve its hidden `originalSiteId` and `originalEnabled` values. A missing or mismatched site or missing original switch can prevent a status change. For programmatic reopening, use the service instead of submitting a form.

@@ -61,6 +61,14 @@ If Craft reports validation errors when you duplicate a link from a secondary si
 
 If you selected several links, check which copies already exist before retrying. A copy may already be live on other sites. Retry only the missing links. If **Duplicate** is unavailable, ask an administrator to check your permission to create smart links and edit the selected site.
 
+## The status could not be updated
+
+If the editor says it couldn’t update the status, check any unsaved edits before leaving the page. Open the link again on the same site, check **Enabled** and retry the change if needed. This can happen when you try to change the switch from a form opened before an update.
+
+If **Set status** fails, refresh the Smart Links list and check each selected link. Some changes may already have succeeded. Retry only the missing ones. If your integration still sends Craft’s original status action, ask its developer to [look up the registered action](../developers/events.md#finding-the-registered-action).
+
+Older versions could overwrite a newer destination or change which sites were live when saves overlapped. Updating cannot recover a previous URL or determine which sites you meant to enable. Compare each site with your campaign records. If a background task also changes the switches, ask its developer to [use the reopening service](../developers/events.md#re-enabling-a-smart-link-on-one-site).
+
 ## A disabled link still opens its destination
 
 On a single-site installation, an older version could report “Statuses updated.” while leaving the selected links live. Update SmartLink Manager and refresh the Smart Links list. Select any links that should be off but are still enabled, choose **Set status** → **Disabled**, then refresh again to confirm. The update can’t recover which links you previously selected.

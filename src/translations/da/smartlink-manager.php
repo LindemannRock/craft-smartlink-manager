@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'Er du sikker på, at du vil slette de valgte smarte links?',
     'Smart links deleted.' => 'Smarte links slettet.',
     'Smart links restored.' => 'Smarte links gendannet.',
+    'Status updated.' => 'Status opdateret.',
+    'Statuses updated.' => 'Statusser opdateret.',
+    'Status updated, with some failures due to validation errors.' => 'Status opdateret, med valideringsfejl.',
+    'Could not update status due to a validation error.' => 'Kan ikke opdatere status på grund af valideringsfejl.',
+    'Could not update statuses due to validation errors.' => 'Kan ikke opdatere status på grund af valideringsfejl.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'En eller flere statusser kunne ikke opdateres. Genindlæs siden, og prøv igen.',
     'Some smart links restored.' => 'Nogle smarte links blev gendannet.',
     'Smart links not restored.' => 'Smarte links blev ikke gendannet.',
     'Add a smart link' => 'Tilføj et smart link',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'Smart link gemt.',
+    'The status could not be updated. Reload the page and try again.' => 'Status kunne ikke opdateres. Genindlæs siden, og prøv igen.',
     'Couldn\'t save smart link.' => 'Kunne ikke gemme smart link.',
     'Error saving smart link: {error}' => 'Fejl ved lagring af smart link: {error}',
     'Could not save smart link.' => 'Kunne ikke gemme smart link.',

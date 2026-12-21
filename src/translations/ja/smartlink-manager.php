@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => '選択したスマートリンクを削除してもよろしいですか？',
     'Smart links deleted.' => 'スマートリンクを削除しました。',
     'Smart links restored.' => 'スマートリンクを復元しました。',
+    'Status updated.' => 'ステータスが更新されました。',
+    'Statuses updated.' => 'ステータスを更新しました。',
+    'Status updated, with some failures due to validation errors.' => 'ステータスは更新されましたが、検証エラーが発生したためいくつかの処理に失敗しました。',
+    'Could not update status due to a validation error.' => '検証エラーが発生したため、ステータスを更新できませんでした。',
+    'Could not update statuses due to validation errors.' => '検証エラーが発生したため、ステータスを更新できませんでした。',
+    'One or more statuses could not be updated. Reload the page and try again.' => '一部のステータスを更新できませんでした。ページを再読み込みして、もう一度お試しください。',
     'Some smart links restored.' => '一部のスマートリンクを復元しました。',
     'Smart links not restored.' => 'スマートリンクを復元できませんでした。',
     'Add a smart link' => 'スマートリンクを追加する',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'スマートリンクを保存しました。',
+    'The status could not be updated. Reload the page and try again.' => 'ステータスを更新できませんでした。ページを再読み込みして、もう一度お試しください。',
     'Couldn\'t save smart link.' => 'スマートリンクを保存できませんでした。',
     'Error saving smart link: {error}' => 'スマートリンクの保存中にエラーが発生しました: {error}',
     'Could not save smart link.' => 'スマートリンクを保存できませんでした。',

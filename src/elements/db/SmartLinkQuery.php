@@ -146,6 +146,31 @@ class SmartLinkQuery extends ElementQuery
     }
 
     /**
+     * In an existing MySQL snapshot even one() can read an older destination.
+     * Use the same single-link projection with a current read on the writer.
+     *
+     * @internal
+     * @since 5.40.0
+     */
+    public function oneForUpdate(): ?SmartLink
+    {
+        $db = Craft::$app->getDb();
+        $this->selectContent = true;
+        try {
+            $command = $this->createCommand($db);
+            $row = $db->createCommand($command->getSql() . ' FOR UPDATE', $command->params)
+                ->noCache()->queryOne();
+            if (!$row || !isset($row['_sl_smartLinkId'])) {
+                return null;
+            }
+            $link = $this->populate([$row])[0] ?? null;
+            return $link instanceof SmartLink ? $link : null;
+        } finally {
+            $this->selectContent = false;
+        }
+    }
+
+    /**
      * @inheritdoc
      */
     public function populate($rows): array

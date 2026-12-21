@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'Weet u zeker dat u de geselecteerde smart links wilt verwijderen?',
     'Smart links deleted.' => 'Smart links verwijderd.',
     'Smart links restored.' => 'Smart links hersteld.',
+    'Status updated.' => 'Status bijgewerkt.',
+    'Statuses updated.' => 'Statussen bijgewerkt.',
+    'Status updated, with some failures due to validation errors.' => 'Status bijgewerkt, met enkele validatiefouten.',
+    'Could not update status due to a validation error.' => 'Kan de status niet bijwerken vanwege een validatiefout.',
+    'Could not update statuses due to validation errors.' => 'Kan statuswaarden niet bijwerken vanwege validatiefouten.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'Een of meer statuswaarden konden niet worden bijgewerkt. Laad de pagina opnieuw en probeer het nogmaals.',
     'Some smart links restored.' => 'Sommige smart links hersteld.',
     'Smart links not restored.' => 'Smart links konden niet worden hersteld.',
     'Add a smart link' => 'Een smart link toevoegen',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'Smart link opgeslagen.',
+    'The status could not be updated. Reload the page and try again.' => 'De status kon niet worden bijgewerkt. Laad de pagina opnieuw en probeer het nogmaals.',
     'Couldn\'t save smart link.' => 'Smart link kon niet worden opgeslagen.',
     'Error saving smart link: {error}' => 'Fout bij opslaan van smart link: {error}',
     'Could not save smart link.' => 'Smart link kon niet worden opgeslagen.',

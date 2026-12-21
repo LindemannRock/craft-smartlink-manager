@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'Vill du ta bort de valda smarta länkarna?',
     'Smart links deleted.' => 'Smarta länkar borttagna.',
     'Smart links restored.' => 'Smarta länkar återställda.',
+    'Status updated.' => 'Status uppdaterad.',
+    'Statuses updated.' => 'Statusar uppdaterade.',
+    'Status updated, with some failures due to validation errors.' => 'Status uppdaterad med några fel på grund av valideringsfel.',
+    'Could not update status due to a validation error.' => 'Det gick inte att uppdatera status på grund av valideringsfel.',
+    'Could not update statuses due to validation errors.' => 'Det gick inte att uppdatera statusar på grund av valideringsfel.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'Det gick inte att uppdatera en eller flera statusar. Läs in sidan igen och försök på nytt.',
     'Some smart links restored.' => 'Vissa smarta länkar återställdes.',
     'Smart links not restored.' => 'Smarta länkar återställdes inte.',
     'Add a smart link' => 'Lägg till en smart link',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'Smart link sparad.',
+    'The status could not be updated. Reload the page and try again.' => 'Det gick inte att uppdatera statusen. Läs in sidan igen och försök på nytt.',
     'Couldn\'t save smart link.' => 'Det gick inte att spara smart link.',
     'Error saving smart link: {error}' => 'Fel vid sparande av smart link: {error}',
     'Could not save smart link.' => 'Det gick inte att spara smart link.',

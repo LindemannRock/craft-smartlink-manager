@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'Er du sikker på at du vil slette de valgte smarte lenkene?',
     'Smart links deleted.' => 'Smarte lenker slettet.',
     'Smart links restored.' => 'Smarte lenker gjenopprettet.',
+    'Status updated.' => 'Statusen er oppdatert.',
+    'Statuses updated.' => 'Statuser oppdatert.',
+    'Status updated, with some failures due to validation errors.' => 'Statusen er oppdatert, men det oppsto enkelte avvik på grunn av valideringsfeil.',
+    'Could not update status due to a validation error.' => 'På grunn av en valideringsfeil kunne ikke statusen oppdateres.',
+    'Could not update statuses due to validation errors.' => 'På grunn av valideringsfeil kunne ikke statusene oppdateres.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'Én eller flere statuser kunne ikke oppdateres. Last inn siden på nytt og prøv igjen.',
     'Some smart links restored.' => 'Noen smarte lenker ble gjenopprettet.',
     'Smart links not restored.' => 'Smarte lenker ble ikke gjenopprettet.',
     'Add a smart link' => 'Legg til en smart lenke',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'Smart lenke lagret.',
+    'The status could not be updated. Reload the page and try again.' => 'Statusen kunne ikke oppdateres. Last inn siden på nytt og prøv igjen.',
     'Couldn\'t save smart link.' => 'Kunne ikke lagre smart lenke.',
     'Error saving smart link: {error}' => 'Feil ved lagring av smart lenke: {error}',
     'Could not save smart link.' => 'Kunne ikke lagre smart lenke.',

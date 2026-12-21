@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'هل أنت متأكد من أنك تريد حذف smart links المحددة؟',
     'Smart links deleted.' => 'تم حذف smart links.',
     'Smart links restored.' => 'تمت استعادة smart links.',
+    'Status updated.' => 'تم تحديث الحالة.',
+    'Statuses updated.' => 'تم تحديث الحالات.',
+    'Status updated, with some failures due to validation errors.' => 'تم تحديث الحالة، مع وجود بعض حالات الفشل بسبب أخطاء في التحقق من الصحة.',
+    'Could not update status due to a validation error.' => 'تعذر تحديث الحالة بسبب خطأ في التحقق من الصحة.',
+    'Could not update statuses due to validation errors.' => 'تعذر تحديث الحالات بسبب أخطاء في التحقق من الصحة.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'تعذّر تحديث حالة واحدة أو أكثر. يُرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.',
     'Some smart links restored.' => 'تمت استعادة بعض smart links.',
     'Smart links not restored.' => 'تعذّرت استعادة smart links.',
     'Add a smart link' => 'إضافة smart link',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'تم حفظ smart link.',
+    'The status could not be updated. Reload the page and try again.' => 'تعذّر تحديث الحالة. يُرجى إعادة تحميل الصفحة والمحاولة مرة أخرى.',
     'Couldn\'t save smart link.' => 'تعذّر حفظ smart link.',
     'Error saving smart link: {error}' => 'خطأ في حفظ smart link: {error}',
     'Could not save smart link.' => 'تعذّر حفظ smart link.',

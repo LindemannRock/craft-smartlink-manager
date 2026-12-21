@@ -94,6 +94,12 @@ return [
     'Are you sure you want to delete the selected smart links?' => 'Voulez-vous vraiment supprimer les smart links sélectionnés ?',
     'Smart links deleted.' => 'Smart links supprimés.',
     'Smart links restored.' => 'Smart links restaurés.',
+    'Status updated.' => 'Statut mis à jour.',
+    'Statuses updated.' => 'Statuts mis à jour.',
+    'Status updated, with some failures due to validation errors.' => 'Statut mis à jour, avec quelques échecs dus à des erreurs de validation.',
+    'Could not update status due to a validation error.' => 'Impossible de mettre à jour le statut en raison d’une erreur de validation.',
+    'Could not update statuses due to validation errors.' => 'Impossible de mettre à jour les statuts en raison d’erreurs de validation.',
+    'One or more statuses could not be updated. Reload the page and try again.' => 'Impossible de mettre à jour un ou plusieurs statuts. Rechargez la page et réessayez.',
     'Some smart links restored.' => 'Certains smart links ont été restaurés.',
     'Smart links not restored.' => 'Les smart links n\'ont pas pu être restaurés.',
     'Add a smart link' => 'Ajouter un smart link',
@@ -127,6 +133,7 @@ return [
 
     // Controller messages
     'Smart link saved.' => 'Smart link enregistré.',
+    'The status could not be updated. Reload the page and try again.' => 'Impossible de mettre à jour le statut. Rechargez la page et réessayez.',
     'Couldn\'t save smart link.' => 'Impossible d\'enregistrer le smart link.',
     'Error saving smart link: {error}' => 'Erreur lors de l\'enregistrement du smart link : {error}',
     'Could not save smart link.' => 'Impossible d\'enregistrer le smart link.',
