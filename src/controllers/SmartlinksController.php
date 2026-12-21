@@ -352,6 +352,12 @@ class SmartlinksController extends Controller
         $enabled = $this->submittedEnabled();
         if (!$link->id) {
             $this->applyForm($link, $enabled ?? false);
+            if (Craft::$app->getIsMultiSite()) {
+                // Leave editable siblings on Craft's default during initial propagation.
+                $uneditable = array_diff($link->getSupportedSites(), Craft::$app->getSites()->getEditableSiteIds());
+                $link->setEnabledForSite([$link->siteId => $link->getEnabledForSite()] + array_fill_keys($uneditable, false));
+            }
+
             return $service->saveSmartLink($link);
         }
 

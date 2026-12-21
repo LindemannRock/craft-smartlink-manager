@@ -39,6 +39,14 @@ The edit screen has these main fields:
 | **QR Code Enabled** | Whether the QR code endpoint is active for this link |
 | **Hide Title** | Controls whether the title is shown on the QR display page |
 
+### Where a new link goes live
+
+On a multisite installation, **Enabled** controls the site you’re viewing. When you save a new link in the control panel, Craft also creates a version for each other site. Sites you can’t edit start disabled. Other sites you can edit start enabled, even if you switch off the first site.
+
+For example, if you can edit German and French but not English, saving a new German link with **Enabled** off leaves German and English off. French can go live immediately. To prepare a campaign before launch, set a future **Post Date** before the first save. Then check each site and turn off any version that should stay paused.
+
+These defaults apply only when you create the link. Changing an editor’s [site permissions](../developers/permissions.md#multisite-the-native-editsite-permission) later leaves existing switches in place.
+
 ## Duplicating a Smart Link
 
 To reuse a campaign’s destinations, select one or more links in **SmartLink Manager** and choose **Actions → Duplicate**. You need permission to create smart links and, on a multi-site installation, to edit the site you’re viewing.
@@ -47,7 +55,7 @@ Each selected link gets one copy with a new slug shared across sites. For exampl
 
 The copy keeps the original **Author** and **Post Date**. If either is blank, Craft uses your account for a missing author and the time you duplicate the link for a missing post date. These values are shared across all sites. For example, duplicating an undated CSV import gives the copy a post date and leaves the original undated.
 
-**Check where the original is live before you duplicate it.** The copy can go live immediately on every site where the original is live, including sites you can’t edit. If the new campaign should run only in German, check the other sites with an editor who has access before making the copy. For a campaign that must stay private while you prepare it, start with a new disabled link instead.
+**Check where the original is live before you duplicate it.** The copy can go live immediately on every site where the original is live, including sites you can’t edit. If the new campaign should run only in German, check the other sites with an editor who has access before making the copy. To prepare a campaign privately, [create a new link with a future post date](#where-a-new-link-goes-live) and review each site before launch.
 
 ## Platform-Specific URLs
 

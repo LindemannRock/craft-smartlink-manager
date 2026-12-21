@@ -23,6 +23,74 @@ use lindemannrock\smartlinkmanager\tests\TestCase;
  */
 final class SmartLinkEditorTest extends TestCase
 {
+    #[\PHPUnit\Framework\Attributes\TestWith([true])]
+    #[\PHPUnit\Framework\Attributes\TestWith([false])]
+    public function testCreationOnlyEnablesSitesTheEditorCanEdit(bool $enabled): void
+    {
+        $app = Craft::$app;
+        $sites = $app->getSites();
+        $origin = $sites->getSiteByHandle('smartlinkDe');
+        $other = $sites->getSiteByHandle('smartlinkFr');
+        $slug = str_replace('_', '-', $this->nextTestMarker(self::MARKER, 'create'));
+        $editor = new \craft\elements\User([
+            'username' => $slug,
+            'email' => $slug . '@example.test',
+            'active' => true,
+        ]);
+        self::assertTrue($app->getElements()->saveElement($editor));
+        $this->trackElementForCleanup($editor->id);
+        $app->getUserPermissions()->saveUserPermissions($editor->id, [
+            'smartLinkManager:manageLinks',
+            'smartLinkManager:createLinks',
+            'editSite:' . $origin->uid,
+            'editSite:' . $other->uid,
+        ]);
+
+        $user = $app->getUser();
+        $identity = $user->getIdentity();
+        $request = $app->getRequest();
+        $response = $app->getResponse();
+        try {
+            $user->setIdentity($editor);
+            $sites->refreshSites();
+            $app->set('request', ImportApplication::request([
+                'siteId' => $origin->id,
+                'enabled' => $enabled ? '1' : '0',
+                'slug' => $slug,
+                'title' => 'Launch',
+                'fallbackUrl' => 'https://example.org/launch',
+            ]));
+            $app->set('response', new Response());
+            Craft::$app = \Yii::$app = new ImportApplication($app, $user);
+            Craft::$app->edition = $app->edition;
+            $controller = new SmartlinksController('smartlinks', SmartLinkManager::$plugin);
+            $result = $controller->actionSave();
+        } finally {
+            Craft::$app = \Yii::$app = $app;
+            $app->set('request', $request);
+            $app->set('response', $response);
+            $user->setIdentity($identity);
+            $sites->refreshSites();
+            $id = SmartLink::find()->siteId($origin->id)->slug($slug)->status(null)->one()?->id;
+            if ($id) {
+                $this->trackElementForCleanup((int)$id);
+            }
+        }
+
+        self::assertInstanceOf(Response::class, $result);
+        self::assertTrue($result->getIsSuccessful());
+        self::assertNotEmpty($id);
+        foreach ([$origin, $other, $sites->getPrimarySite()] as $site) {
+            $link = SmartLink::find()->id($id)->siteId($site->id)->status(null)->one();
+            self::assertInstanceOf(SmartLink::class, $link);
+            self::assertSame('https://example.org/launch', $link->fallbackUrl);
+            self::assertTrue($link->enabled);
+            $expected = $site === $origin ? $enabled : $site === $other;
+            self::assertSame($expected, $link->getEnabledForSite(), $site->handle);
+            self::assertSame($expected, SmartLink::find()->id($id)->siteId($site->id)->exists());
+        }
+    }
+
     public function testUnchangedSwitchDoesNotUndoAPauseOrReopening(): void
     {
         $link = $this->seedSmartLink();

@@ -90,6 +90,7 @@ On multi-site installs, SmartLink Manager's own permissions are not the whole st
 
 The same site scoping applies across the plugin:
 
+- **New SmartLink** checks your site access when you save. The current site uses the **Enabled** switch. Versions on other sites you can edit start enabled. Versions on sites you can’t edit start disabled. See [where a new link goes live](../feature-tour/smart-links.md#where-a-new-link-goes-live).
 - **CSV export** includes only links from sites that are both enabled for the plugin *and* editable by the exporting user. If no sites qualify, the export shows "No smart links to export."
 - **CSV import** checks site access at confirmation. If the first valid row for a slug targets a site you can’t edit or a site disabled for the plugin, the whole group fails. Later rows are checked individually. Sites omitted from the file or denied access stay disabled on the new link. See [Multi-site imports](../feature-tour/import-export.md#multi-site-imports).
 

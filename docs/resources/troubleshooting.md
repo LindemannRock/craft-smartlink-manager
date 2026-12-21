@@ -75,6 +75,12 @@ If **Set status** fails, refresh the Smart Links list and check each selected li
 
 Older versions could overwrite a newer destination or change which sites were live when saves overlapped. Updating cannot recover a previous URL or determine which sites you meant to enable. Compare each site with your campaign records. If a background task also changes the switches, ask its developer to [use the reopening service](../developers/events.md#re-enabling-a-smart-link-on-one-site).
 
+## Why did a new link go live on another site?
+
+Check the slug in the Smart Links list on each site. When you [create a link in the control panel](../feature-tour/smart-links.md#where-a-new-link-goes-live), turning **Enabled** off pauses the selected site. Other sites you can edit start enabled.
+
+Older versions could also publish a new link on sites you couldn’t edit. Update SmartLink Manager to prevent this on new links. The update leaves existing links unchanged. Ask an editor with access to each affected site to check the link, turn **Enabled** off where needed and save. Test each public URL in a private window.
+
 ## A disabled link still opens its destination
 
 On a single-site installation, an older version could report “Statuses updated.” while leaving the selected links live. Update SmartLink Manager and refresh the Smart Links list. Select any links that should be off but are still enabled, choose **Set status** → **Disabled**, then refresh again to confirm. The update can’t recover which links you previously selected.
