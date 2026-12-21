@@ -248,9 +248,7 @@
         <input type="hidden" name="smartLinkId" value="{{ smartLink.id }}">
         <input type="hidden" name="id" value="{{ smartLink.id }}">
     {% endif %}
-    {% if craft.app.sites.getTotalEditableSites() > 1 %}
-        <input type="hidden" name="siteId" value="{{ smartLink.siteId }}">
-    {% endif %}
+    {{ hiddenInput('siteId', smartLink.siteId) }}
 
     <div id="fields">
         {% include "smartlink-manager/smartlinks/_partials/fields" %}

@@ -2,6 +2,12 @@
 
 Common issues encountered when setting up and using SmartLink Manager, with steps to diagnose and fix each one.
 
+## Why can I open a smart link on a secondary site but not save it?
+
+Older versions could check your access to the primary site when you could edit only one secondary site. Update SmartLink Manager, reopen the link on the intended site and try saving again. You don’t need access to the primary site.
+
+If the save still fails, ask an administrator to check your [site and SmartLink permissions](../developers/permissions.md#multisite-the-native-editsite-permission). Creating a link and editing an existing one require separate permissions.
+
 ## Why did a link appear twice or disappear between pages?
 
 Older versions could show the same link twice and skip another when many links shared a post date, including a blank date. Update SmartLink Manager and reopen the list or picker. You can keep the dates blank. You don’t need to import the links again.
