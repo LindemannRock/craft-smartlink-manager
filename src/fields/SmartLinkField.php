@@ -13,6 +13,7 @@ use craft\base\ElementInterface;
 use craft\base\Field;
 use craft\base\PreviewableFieldInterface;
 use craft\elements\db\ElementQueryInterface;
+use craft\helpers\Gql;
 use GraphQL\Type\Definition\ResolveInfo;
 use GraphQL\Type\Definition\Type;
 use lindemannrock\smartlinkmanager\elements\db\SmartLinkQuery;
@@ -332,10 +333,13 @@ class SmartLinkField extends Field implements PreviewableFieldInterface
 
         /** @var SmartLink[] $smartLinks */
         $smartLinks = $value->all();
-        $rows = array_map(
-            static fn(SmartLink $smartLink): array => SmartLinkResolver::toArray($smartLink),
-            $smartLinks,
-        );
+        $allowedSites = array_column(Gql::getAllowedSites(), null, 'id');
+        $rows = [];
+        foreach ($smartLinks as $smartLink) {
+            if (isset($allowedSites[$smartLink->siteId])) {
+                $rows[] = SmartLinkResolver::toArray($smartLink);
+            }
+        }
 
         if ($this->allowMultiple) {
             return $rows;

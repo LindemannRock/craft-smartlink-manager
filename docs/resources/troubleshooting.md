@@ -2,6 +2,16 @@
 
 Common issues encountered when setting up and using SmartLink Manager, with steps to diagnose and fix each one.
 
+## Why is a SmartLink missing from a GraphQL response?
+
+Repeat the request with the frontend token or public schema. An administrator in GraphiQL may have broader access.
+
+1. If both SmartLink queries are missing, check **Query SmartLink Manager data** on that schema.
+2. If resolve returns `null` or the list returns `[]`, pass the intended site handle explicitly. Check that the schema can read that site and that the link is active there. An omitted site can also produce `null` if the fallback variant belongs to a site outside the schema. A denied resolve records no visit.
+3. If the entry loads but a SmartLink field is empty or shorter, compare the request site with the entry site. The selected variants may belong to a different site. Use an authorized request context or grant access only if those destinations should be visible. The saved selections are unchanged.
+
+See [GraphQL site and field access](../developers/graphql.md#before-you-query) for examples and the separate behavior of Craft’s native Link field.
+
 ## Why can I open a smart link on a secondary site but not save it?
 
 Older versions could check your access to the primary site when you could edit only one secondary site. Update SmartLink Manager, reopen the link on the intended site and try saving again. You don’t need access to the primary site.

@@ -16,8 +16,8 @@ Enable these on the schema used by your frontend token:
 
 | Area | Required access |
 |---|---|
-| Sites | The site the frontend queries, for example `en` |
-| SmartLink Manager | `Query SmartLink Manager data` |
+| Sites | The requested site and any site whose SmartLink variant the frontend needs |
+| SmartLink Manager | `Query SmartLink Manager data` for the resolve and list queries |
 | Entries | Only needed when querying entries that contain SmartLink fields or Craft Link fields |
 
 The SmartLink Manager scope is:
@@ -97,9 +97,9 @@ Variables:
 }
 ```
 
-You can pass either `site` or `siteId`. If both are present, `site` wins. An explicit site is an exact boundary: invalid sites, missing variants, unavailable links, and sites where SmartLink Manager is disabled return no result instead of falling back to another site. Rejected resolution does not increment hits or write analytics.
+Use a nonblank `site` handle or a positive `siteId`. A nonblank handle wins even if it is unknown. A blank handle leaves the ID in control. An explicit site must be readable by the schema and have an available variant. Otherwise resolution returns `null` without recording a hit or analytics.
 
-When neither argument is present, the resolver keeps its current/default-site behavior: it tries the current site first and may use the existing default fallback semantics when that exact variant is absent.
+If you omit both arguments or pass `null`, the schema must allow the current site. Only a missing variant triggers a lookup across sites. The schema must also allow the site of the variant that lookup finds. If access fails, resolution stops without trying another variant. For predictable localization, pass the intended site explicitly and request `siteId` in the response.
 
 When no smart link matches, `null` is returned:
 
@@ -125,8 +125,7 @@ When a smart link matches, the requested fields are returned:
 
 This query behaves like a real smart link hit:
 
-- matched, enabled smart links increment `hits` when analytics tracking is enabled for the link and plugin
-- matched, enabled smart links record analytics with `source = graphql`
+- a successful resolve increments `hits` and records analytics with `source = graphql` on the matched site only when both the link and plugin allow tracking
 - `platform: "auto"` uses device detection
 - auto resolution falls back to `fallbackUrl` when the detected platform has no configured destination URL
 - `platform: "ios"`, `android`, `huawei`, `amazon`, `windows`, `mac`, or `fallback` resolves the matching destination URL
@@ -177,7 +176,8 @@ query SmartLinks($siteId: Int, $limit: Int) {
 
 The list query:
 
-- returns enabled smart links for the requested site
+- returns enabled smart links only from the requested site, defaulting to the current site
+- returns `[]` for an invalid or unauthorized site and never searches another site
 - accepts `site` or `siteId`
 - defaults to 100 results when `limit` is omitted
 - caps `limit` at 500
@@ -199,6 +199,10 @@ smartlinkManagerSmartLinks(siteId: 1, site: "en", limit: 20)
 ## Query a SmartLink field
 
 The SmartLink Manager field resolves to the same smart link object type used by the plugin queries. This is read-only field output and does not increment hits or write analytics.
+
+Craft checks access to the entry first. The SmartLink field then checks the site of each selected variant against the same schema. For example, a request running on the German site can load an English entry whose selections resolve in German. An English-only schema can still read the entry. It receives `null` for a denied single selection and only the permitted selections, in saved order, for a multiple field. If none qualify, the list is `[]`.
+
+The saved IDs stay intact. An authorized selection can still be disabled, pending or expired. Check `status` before showing a button.
 
 Single-select fields return one object:
 
@@ -245,6 +249,8 @@ query EntrySmartLinks {
 Replace `mySection`, `mySection_Entry`, `mySmartLinkField`, and `mySmartLinksField` with your section handle, concrete entry GraphQL type, and SmartLink Manager field handle.
 
 ## Query a Craft Link field
+
+Craft’s native Link field renders SmartLink references in the current site context and can use another variant if the current one is missing. The SmartLink field filter above does not apply to this output. Review the URL, label and nested data you expose through readable entries.
 
 SmartLink Manager also integrates with Craft's native Link field. When a Craft Link field allows SmartLink Manager links and GraphQL mode is set to full data, Craft exposes its standard `LinkData` object. The selected SmartLink element is available through the nested `smartLink` field.
 

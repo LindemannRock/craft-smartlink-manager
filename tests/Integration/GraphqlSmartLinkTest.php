@@ -11,7 +11,10 @@ declare(strict_types=1);
 namespace lindemannrock\smartlinkmanager\tests\Integration;
 
 use Craft;
+use craft\errors\GqlException;
 use craft\helpers\Json;
+use craft\models\GqlSchema;
+use craft\models\Site;
 use GraphQL\Type\Definition\ResolveInfo;
 use lindemannrock\base\testing\StubConsoleRequest;
 use lindemannrock\base\testing\StubWebRequest;
@@ -35,12 +38,19 @@ final class GraphqlSmartLinkTest extends TestCase
 {
     private const TEST_SALT = '0123456789abcdef0123456789abcdef';
 
+    private ?GqlSchema $previousSchema = null;
     private ?YiiRequest $savedRequest = null;
 
     protected function setUp(): void
     {
         parent::setUp();
 
+        try {
+            $this->previousSchema = Craft::$app->getGql()->getActiveSchema();
+        } catch (GqlException) {
+            // Console tests normally start without a schema.
+        }
+        $this->allowSites(...Craft::$app->getSites()->getAllSites());
         $this->savedRequest = Craft::$app->getRequest();
         Craft::$app->set('request', new StubConsoleRequest(userIp: '203.0.113.42'));
 
@@ -56,11 +66,119 @@ final class GraphqlSmartLinkTest extends TestCase
 
     protected function tearDown(): void
     {
+        Craft::$app->getGql()->setActiveSchema($this->previousSchema);
         if ($this->savedRequest !== null) {
             Craft::$app->set('request', $this->savedRequest);
         }
 
         parent::tearDown();
+    }
+
+    public function testResolveAndListRespectTheActiveSchemaBeforeTracking(): void
+    {
+        $sites = Craft::$app->getSites();
+        $current = $sites->getCurrentSite();
+        [$primary, $other] = array_values($sites->getAllSites());
+        $link = $this->seedSmartLink(['siteId' => $other->id]);
+
+        try {
+            $sites->setCurrentSite($other);
+            $this->allowSites();
+            self::assertSame(['match' => null, 'links' => []], $this->querySite($link, "siteId: $other->id"));
+            $this->allowSites($primary);
+            foreach (['', 'siteId: null', 'site: " "', "siteId: $other->id", "site: \"$other->handle\", siteId: $primary->id"] as $args) {
+                self::assertSame(['match' => null, 'links' => []], $this->querySite($link, $args));
+            }
+            self::assertSame(0, $this->fetchHitsFromDb($link->id));
+            self::assertSame(0, $this->countRows('{{%smartlinkmanager_analytics}}', ['linkId' => $link->id]));
+
+            $this->allowSites($primary, $other);
+            $row = ['id' => $link->id, 'siteId' => $other->id];
+            foreach (['', "site: \"$other->handle\", siteId: 0"] as $index => $args) {
+                $result = $this->querySite($link, $args);
+                self::assertSame($row, $result['match']);
+                self::assertContains($row, $result['links']);
+                self::assertSame($index + 1, $this->fetchHitsFromDb($link->id));
+                self::assertSame($index + 1, $this->countRows('{{%smartlinkmanager_analytics}}', [
+                    'linkId' => $link->id,
+                    'siteId' => $other->id,
+                ]));
+            }
+        } finally {
+            $sites->setCurrentSite($current);
+        }
+    }
+
+    public function testImplicitFallbackRequiresReadAccessToTheMatchedVariant(): void
+    {
+        if (($_SERVER['SMARTLINK_MANAGER_TEST_PROJECT_ROOT'] ?? null) !== Craft::getAlias('@root')) {
+            self::markTestSkipped('Project configuration changes require the disposable Craft fixture.');
+        }
+
+        $sites = Craft::$app->getSites();
+        $current = $sites->getCurrentSite();
+        $link = $this->seedSmartLink();
+        $late = new Site([
+            'name' => 'New site',
+            'handle' => 'newSite' . bin2hex(random_bytes(5)),
+            'language' => 'fr-CA',
+            'groupId' => $current->groupId,
+            'baseUrl' => 'https://late.example.test',
+            'hasUrls' => true,
+        ]);
+
+        try {
+            self::assertTrue($sites->saveSite($late));
+            $sites->setCurrentSite($late);
+            self::assertFalse(SmartLink::find()->id($link->id)->siteId($late->id)->status(null)->exists());
+            $this->allowSites($late);
+            self::assertSame(['match' => null, 'links' => []], $this->querySite($link, ''));
+            $this->allowSites(...$sites->getAllSites());
+            self::assertSame(['match' => null, 'links' => []], $this->querySite($link, "siteId: $late->id"));
+            self::assertSame(0, $this->fetchHitsFromDb($link->id));
+            self::assertSame(0, $this->countRows('{{%smartlinkmanager_analytics}}', ['linkId' => $link->id]));
+
+            $result = $this->querySite($link, '');
+            self::assertSame([], $result['links']);
+            self::assertSame($link->id, $result['match']['id']);
+            self::assertNotSame($late->id, $result['match']['siteId']);
+            self::assertSame(1, $this->fetchHitsFromDb($link->id));
+            $row = $this->fetchRow('{{%smartlinkmanager_analytics}}', ['linkId' => $link->id]);
+            self::assertSame($result['match']['siteId'], (int)$row['siteId']);
+            self::assertSame('graphql', Json::decode($row['metadata'])['source']);
+        } finally {
+            $sites->setCurrentSite($current);
+            if ($late->id) {
+                $sites->deleteSite($late);
+            }
+        }
+    }
+
+    private function allowSites(Site ...$sites): void
+    {
+        Craft::$app->getGql()->setActiveSchema(new GqlSchema([
+            'scope' => ['smartlinkManager.all:read', ...array_map(static fn(Site $site): string => "sites.$site->uid:read", $sites)],
+        ]));
+    }
+
+    /** @return array<string, mixed> */
+    private function querySite(SmartLink $link, string $args): array
+    {
+        $listArgs = $args === '' ? '' : "($args)";
+        $query = <<<GRAPHQL
+{
+  match: smartlinkManagerResolveSmartLink(slug: "$link->slug", $args) { id siteId }
+  links: smartlinkManagerSmartLinks$listArgs { id siteId }
+}
+GRAPHQL;
+        $gql = Craft::$app->getGql();
+        $config = Craft::$app->getConfig()->getGeneral();
+        $caching = $config->enableGraphqlCaching;
+        $result = $gql->executeQuery($gql->getActiveSchema(), $query);
+        self::assertSame($caching, $config->enableGraphqlCaching);
+        self::assertArrayNotHasKey('errors', $result, json_encode($result));
+
+        return $result['data'];
     }
 
     public function testQueryDefinitionsExposeResolveAndListQueriesWithoutTokenCheck(): void
@@ -78,6 +196,7 @@ final class GraphqlSmartLinkTest extends TestCase
 
     public function testQueryDefinitionsAreSchemaPermissionGated(): void
     {
+        Craft::$app->getGql()->setActiveSchema(new GqlSchema());
         self::assertSame([], SmartLinkQuery::getQueries());
     }
 

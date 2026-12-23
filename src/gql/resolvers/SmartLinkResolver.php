@@ -10,6 +10,7 @@ namespace lindemannrock\smartlinkmanager\gql\resolvers;
 
 use Craft;
 use craft\gql\base\Resolver;
+use craft\helpers\Gql;
 use GraphQL\Type\Definition\ResolveInfo;
 use lindemannrock\base\helpers\GqlHelper;
 use lindemannrock\base\helpers\UrlSafetyHelper;
@@ -137,25 +138,23 @@ class SmartLinkResolver extends Resolver
      */
     private static function resolveRequestedSiteId(array $arguments): ?int
     {
-        $site = $arguments['site'] ?? null;
-        if (is_string($site) && trim($site) !== '') {
-            return GqlHelper::resolveSiteId(
-                $arguments,
-                Craft::$app->getSites()->getCurrentSite()->id,
-            );
-        }
-
-        if (array_key_exists('siteId', $arguments)
-            && $arguments['siteId'] !== null
-            && (!is_numeric($arguments['siteId']) || (int)$arguments['siteId'] <= 0)
-        ) {
-            return null;
-        }
-
-        return GqlHelper::resolveSiteId(
+        $siteId = GqlHelper::resolveSiteId(
             $arguments,
-            Craft::$app->getSites()->getCurrentSite()->id,
+            self::hasExplicitSite($arguments) ? null : Craft::$app->getSites()->getCurrentSite()->id,
         );
+
+        return $siteId !== null && self::canReadSite($siteId) ? $siteId : null;
+    }
+
+    private static function canReadSite(int $siteId): bool
+    {
+        foreach (Gql::getAllowedSites() as $site) {
+            if ($site->id === $siteId) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @param array<string, mixed> $arguments */
@@ -177,7 +176,9 @@ class SmartLinkResolver extends Resolver
             return $smartLink;
         }
 
-        return SmartLinkManager::$plugin->smartLinks->getSmartLinkBySlug($slug, null);
+        $fallback = SmartLinkManager::$plugin->smartLinks->getSmartLinkBySlug($slug, null);
+
+        return $fallback !== null && self::canReadSite($fallback->siteId) ? $fallback : null;
     }
 
     private static function isUsable(SmartLink $smartLink): bool
