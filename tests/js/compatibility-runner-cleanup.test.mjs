@@ -20,8 +20,8 @@ import test from 'node:test';
 
 const packageRoot = path.resolve(import.meta.dirname, '../..');
 const runnerSource = path.join(packageRoot, 'scripts/test-craft-compat');
-const canonicalRunnerSha256 = '11f17cd4c1ec9b4a1e07ae47e5ec6ca3080f6cd0587606e5741e3b4b202e3f40';
-const canonicalRunnerBytes = 12444;
+const canonicalRunnerSha256 = '8c9fd9aa205d051c01905833d8d3bd9110e86fda09de520a08d3e5455c338778';
+const canonicalRunnerBytes = 13318;
 
 function executable(pathname, source) {
     writeFileSync(pathname, source, {mode: 0o700});
@@ -70,6 +70,8 @@ function fixture({
     mkdirSync(sentinelTempRoot, {recursive: true});
     mkdirSync(resourceRoot, {recursive: true});
     cpSync(runnerSource, path.join(fixturePackageRoot, 'scripts/test-craft-compat'));
+    cpSync(path.join(packageRoot, 'scripts/check-php-diagnostics.php'), path.join(fixturePackageRoot, 'scripts/check-php-diagnostics.php'));
+    writeFileSync(path.join(fixturePackageRoot, 'fixture.php'), '<?php');
     chmodSync(path.join(fixturePackageRoot, 'scripts/test-craft-compat'), 0o755);
     writeFileSync(path.join(fixturePackageRoot, 'composer.json'), JSON.stringify({
         name: 'lindemannrock/craft-smartlink-manager',
