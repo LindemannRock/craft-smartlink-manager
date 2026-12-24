@@ -324,6 +324,7 @@ class SmartLinkManager extends Plugin
      */
     private function installEventListeners(): void
     {
+        Event::on(Elements::class, Elements::EVENT_INVALIDATE_CACHES, QrCodeService::invalidateLogo(...));
         Event::on(Elements::class, Elements::EVENT_BEFORE_EAGER_LOAD_ELEMENTS, SmartLinkRelationPlan::load(...));
 
         Event::on(

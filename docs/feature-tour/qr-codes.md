@@ -90,7 +90,9 @@ Enable `enableQrLogo` in settings to add a brand logo to the center of QR codes.
 
 Logo composition is PNG-only and uses GD after the base PNG has been rendered. A missing, unreadable, corrupt, inaccessible, or unsupported logo is omitted so the endpoint can still return the valid unbranded QR code.
 
-Per-link logo overrides use the `qrLogoId` field on the smart link edit page.
+A logo selected on the smart link (`qrLogoId`) takes priority over the default. To update a logo shared by several links, replace its file in Craft’s **Assets** section. Once Craft finishes saving the replacement, the next PNG request that reaches Craft uses the new artwork for each link. You can leave the links and their QR cache alone.
+
+On a multisite installation, make sure the logo asset is available on each site that uses it. If the asset is in Trash or unavailable on the current site, the PNG appears without a logo. If Craft retained the file and you restore the asset, links that still reference it show the logo again. Permanently deleting a link’s logo clears that selection, so the link can use the default again.
 
 | Setting | Type | Default | Description |
 |---------|------|---------|-------------|

@@ -205,11 +205,21 @@ For template source paths, manual copy commands, and available variables, see [C
 
 3. **Is QR code enabled globally?** In **Settings → QR Codes**, confirm QR generation is not globally disabled.
 
-4. **Is the logo asset valid?** PNG logos can be readable JPEG, PNG, or GIF Assets on local or remote volumes. SmartLink Manager asks Craft for a temporary copy, so the volume must be accessible to Craft. Missing, corrupt, inaccessible, and unsupported logos are omitted while the valid unbranded PNG is returned.
+4. **Is the logo asset valid?** PNG logos can be readable JPEG, PNG, or GIF Assets on local or remote volumes. SmartLink Manager asks Craft for a temporary copy, so the volume must be accessible to Craft. If the asset is missing, unreadable or unsupported, the QR code still works without the logo. If Craft temporarily loses access to the file, the next request that reaches Craft retries the overlay.
 
 5. **Could the cached output be stale or damaged?** SmartLink Manager rejects invalid cached PNG/SVG data and regenerates it. If regeneration also fails, check the cache and renderer messages separately in the logs.
 
 6. **Check the logs.** Go to **SmartLink Manager → Logs** (or **Utilities → Logs** if enabled). Renderer capability failures, logo/Asset-copy problems, and cache failures are logged separately.
+
+---
+
+## A QR Code Still Shows an Old Logo
+
+Check the logo selected on the smart link first. A per-link selection takes priority over the default in **Settings → QR Codes**. If several links share the same artwork, replace the file through Craft’s **Assets** section so Craft records the change.
+
+Request the public PNG directly from the origin. SmartLink Manager refreshes it when Craft replaces, trashes or restores the selected asset. If the origin shows the new artwork but the published page still shows the old image, check the browser and CDN caches. The public image allows up to 24 hours of caching. Refresh the affected URL there or let it expire.
+
+See [Logo Overlay](../feature-tour/qr-codes.md#logo-overlay) for what happens when the asset is unavailable or permanently deleted.
 
 ---
 
