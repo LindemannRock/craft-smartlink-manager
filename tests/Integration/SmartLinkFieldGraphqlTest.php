@@ -132,6 +132,11 @@ GRAPHQL;
             $saved = Entry::find()->id($entry->id)->siteId($primary->id)->one();
             self::assertSame([$first->id], $saved->getFieldValue($single->handle)->ids());
             self::assertSame($ids, $saved->getFieldValue($multiple->handle)->ids());
+            self::assertTrue($this->smartLinks->deleteSmartLink($first));
+            self::assertTrue($app->getElements()->restoreElement($first));
+            $reopened = Entry::find()->id($entry->id)->siteId($primary->id)->one();
+            self::assertSame([$first->id], $reopened->getFieldValue($single->handle)->ids());
+            self::assertSame($ids, $reopened->getFieldValue($multiple->handle)->ids());
             foreach ($ids as $id) {
                 self::assertSame(0, $this->fetchHitsFromDb($id));
                 self::assertSame(0, $this->countRows('{{%smartlinkmanager_analytics}}', ['linkId' => $id]));

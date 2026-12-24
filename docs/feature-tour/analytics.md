@@ -150,12 +150,18 @@ Export click data from the analytics dashboard using the **Export** button. Thre
 
 Exports respect the currently active date range and site filters. The `exportAnalytics` permission is required to export. Export rows include device brand and model, OS, browser with version and engine, detected language, traffic type, robot and system-agent flags, bot name, bot category, bot producer, and the user agent — plus optional country and city when geolocation is enabled, and SmartLink-specific columns such as click type and platform/button.
 
+## What happens to analytics in Trash?
+
+Moving a smart link to Trash keeps its **Interactions** total and the individual visits recorded for each site. Those visits still count toward dashboard totals, but exports omit links in Trash. Restore the link to include its remaining visits in exports again. New visits add to its existing total.
+
+The retention period still applies in Trash. Cleanup removes old visits without reducing the running total. Permanently deleting the link, either yourself or through Craft’s garbage collection, removes its remaining history across all sites.
+
 ## Clearing Analytics Data
 
 > [!CAUTION]
 > Clearing analytics is permanent and cannot be undone.
 
-Clear all click data for a smart link from its **Analytics** tab in the CP, or clear all analytics globally from **Utilities → SmartLink Manager**. The `clearAnalytics` permission is required.
+Use **Utilities → SmartLink Manager → Clear All Analytics** to delete visits and reset interaction totals for every link across all sites, including links in Trash. This action requires the `clearAnalytics` permission.
 
 ## Multi-Site Analytics
 

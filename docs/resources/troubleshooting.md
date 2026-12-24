@@ -247,6 +247,14 @@ Reload the list to see new interactions. An open page doesn’t update automatic
 
 ---
 
+## Why are visits missing after I restore a smart link?
+
+Restore the link from Trash, then open its **Analytics** tab. Check the report’s date range and site filter. The **Interactions** total covers all sites and can include visits older than your [retention period](../feature-tour/analytics.md#data-retention).
+
+Trash keeps the link’s history, but scheduled cleanup still removes expired visits. Earlier versions could delete visit details as soon as you moved a link to Trash. Restoring the link or updating the plugin can’t reconstruct those visits from the counter. If you need the original details, check for an export or backup from before they were deleted.
+
+---
+
 ## Analytics Not Recording Clicks
 
 **Symptom:** Clicks happen but the analytics tab shows 0 clicks, or click counts don't increment.

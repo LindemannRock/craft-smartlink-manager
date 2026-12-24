@@ -1670,21 +1670,6 @@ class SmartLink extends Element
     /**
      * @inheritdoc
      */
-    public function beforeDelete(): bool
-    {
-        if (!parent::beforeDelete()) {
-            return false;
-        }
-
-        // Delete analytics data
-        SmartLinkManager::$plugin->analytics->deleteAnalyticsForLink($this);
-
-        return true;
-    }
-    
-    /**
-     * @inheritdoc
-     */
     public function afterValidate(): void
     {
         parent::afterValidate();
