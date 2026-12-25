@@ -2,6 +2,10 @@
 
 Common issues encountered when setting up and using SmartLink Manager, with steps to diagnose and fix each one.
 
+## Why are two versions grouped together in Excel?
+
+An older workbook may have dropped trailing zeros. Compare the version with the recorded visit. Update the plugin and its LindemannRock Base dependency together, then download a fresh Excel file. Older workbooks cannot recover the original text. If Excel export rejects a value it cannot preserve, use JSON if enabled.
+
 ## Why is a SmartLink missing from a GraphQL response?
 
 Repeat the request with the frontend token or public schema. An administrator in GraphiQL may have broader access.

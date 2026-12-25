@@ -150,6 +150,8 @@ Export click data from the analytics dashboard using the **Export** button. Thre
 
 Exports respect the currently active date range and site filters. The `exportAnalytics` permission is required to export. Export rows include device brand and model, OS, browser with version and engine, detected language, traffic type, robot and system-agent flags, bot name, bot category, bot producer, and the user agent — plus optional country and city when geolocation is enabled, and SmartLink-specific columns such as click type and platform/button.
 
+Excel keeps link names, destinations and device versions as text. For example, you can filter for OS version `12.10` separately from `12.1`.
+
 ## What happens to analytics in Trash?
 
 Moving a smart link to Trash keeps its **Interactions** total and the individual visits recorded for each site. Those visits still count toward dashboard totals, but exports omit links in Trash. Restore the link to include its remaining visits in exports again. New visits add to its existing total.

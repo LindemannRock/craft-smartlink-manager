@@ -334,6 +334,7 @@ class AnalyticsController extends Controller
             filename: $filename,
             dateColumns: $dateColumns,
             excelOptions: [
+                'literalStrings' => true,
                 'sheetTitle' => Craft::t('smartlink-manager', 'Analytics'),
             ],
         );
