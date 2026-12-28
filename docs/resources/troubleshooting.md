@@ -6,6 +6,12 @@ Common issues encountered when setting up and using SmartLink Manager, with step
 
 An older workbook may have dropped trailing zeros. Compare the version with the recorded visit. Update the plugin and its LindemannRock Base dependency together, then download a fresh Excel file. Older workbooks cannot recover the original text. If Excel export rejects a value it cannot preserve, use JSON if enabled.
 
+## Why does my export show Direct for a GraphQL visit?
+
+Earlier versions displayed **Direct** even when the stored source was **GraphQL**. Update SmartLink Manager and download the same date range and site again. The corrected label applies to retained visits without replaying the query. Replaying a tracked resolution would add another visit.
+
+The [dashboard](../feature-tour/analytics.md#analytics-dashboard) still includes GraphQL visits in **Direct Visits**. Check the **Source** column for individual visits.
+
 ## Why is a SmartLink missing from a GraphQL response?
 
 Repeat the request with the frontend token or public schema. An administrator in GraphiQL may have broader access.

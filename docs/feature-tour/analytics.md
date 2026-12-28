@@ -126,6 +126,8 @@ It shows:
 
 The dashboard date range filter applies to all charts and stats simultaneously.
 
+The **Source** column in **Latest Interactions**, the individual link’s **Analytics** tab and analytics exports shows **GraphQL** for tracked [GraphQL resolutions](../developers/graphql.md). In **Top Links**, **Direct Visits** counts every interaction except QR scans, so it includes GraphQL visits.
+
 ## Redirect Tracking Under Cache
 
 SmartLink Manager records redirect and QR-scan analytics on the internal `smartlink-manager/redirect/go` action route before the final redirect is issued.

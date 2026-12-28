@@ -136,6 +136,7 @@ class AnalyticsExportService
             $source = match ($sourceValue) {
                 'qr' => 'QR',
                 'landing' => 'Landing',
+                'graphql' => 'GraphQL',
                 default => 'Direct'
             };
 

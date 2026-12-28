@@ -702,6 +702,7 @@ return [
     'QR Scans' => 'QR-skanningar',
     'Button' => 'Knapp',
     'Landing' => 'Landningssida',
+    'GraphQL' => 'GraphQL',
     'Date/Time' => 'Datum/tid',
     'Status' => 'Status',
     'Smart Link URL' => 'Smart Link URL',

@@ -18,12 +18,14 @@ use craft\models\Site;
 use GraphQL\Type\Definition\ResolveInfo;
 use lindemannrock\base\testing\StubConsoleRequest;
 use lindemannrock\base\testing\StubWebRequest;
+use lindemannrock\smartlinkmanager\controllers\AnalyticsController;
 use lindemannrock\smartlinkmanager\elements\SmartLink;
 use lindemannrock\smartlinkmanager\gql\queries\SmartLinkQuery;
 use lindemannrock\smartlinkmanager\gql\resolvers\SmartLinkResolver;
 use lindemannrock\smartlinkmanager\models\DeviceInfo;
 use lindemannrock\smartlinkmanager\services\DeviceDetectionService;
 use lindemannrock\smartlinkmanager\services\SmartLinksService;
+use lindemannrock\smartlinkmanager\SmartLinkManager;
 use lindemannrock\smartlinkmanager\tests\Stubs\StubDeviceDetectionService;
 use lindemannrock\smartlinkmanager\tests\TestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -208,6 +210,9 @@ GRAPHQL;
             'iosUrl' => 'https://apps.apple.com/example',
             'siteId' => $site->id,
         ]);
+        $cpRequest = $this->getMockBuilder(\craft\web\Request::class)
+            ->onlyMethods(['getIsPost', 'getAcceptsJson'])
+            ->getMock();
         Craft::$app->set('request', new StubWebRequest(userIp: '203.0.113.42'));
 
         $result = SmartLinkResolver::resolve(
@@ -236,6 +241,38 @@ GRAPHQL;
         self::assertSame('graphql', $metadata['source']);
         self::assertSame('redirect', $metadata['clickType']);
         self::assertSame('ios', $metadata['platform']);
+
+        $rows = $this->analytics->getExportData($link->id, 'all', $site->id);
+        self::assertCount(1, $rows);
+        self::assertSame($result['resolvedDestinationUrl'], $rows[0]['destinationUrl']);
+
+        $admin = new \craft\elements\User(['admin' => true]);
+        $this->actingAs($admin);
+        $cpRequest->cookieValidationKey = bin2hex(random_bytes(32));
+        $cpRequest->method('getIsPost')->willReturn(true);
+        $cpRequest->method('getAcceptsJson')->willReturn(true);
+        $cpRequest->setBodyParams(['type' => 'recent-clicks', 'siteId' => $site->id]);
+        Craft::$app->set('request', $cpRequest);
+        $response = Craft::$app->getResponse();
+        try {
+            Craft::$app->set('response', new \craft\web\Response());
+            $controller = new AnalyticsController('analytics', SmartLinkManager::$plugin);
+            $data = $controller->actionGetData()->data;
+            self::assertTrue($data['success']);
+            $click = array_column($data['data'], null, 'linkId')[$link->id];
+            self::assertSame($result['resolvedDestinationUrl'], $click['destinationUrl']);
+
+            $html = Craft::$app->getView()->renderTemplate(
+                'smartlink-manager/smartlinks/_partials/analytics',
+                ['smartLink' => $link, 'currentUser' => $admin],
+                \craft\web\View::TEMPLATE_MODE_CP,
+            );
+            self::assertMatchesRegularExpression('/<td>\s*GraphQL\s*<\/td>/', $html);
+            self::assertSame('GraphQL', $rows[0]['source']);
+            self::assertSame('GraphQL', $click['sourceLabel']);
+        } finally {
+            Craft::$app->set('response', $response);
+        }
     }
 
     public function testResolveQuerySupportsExplicitPlatform(): void

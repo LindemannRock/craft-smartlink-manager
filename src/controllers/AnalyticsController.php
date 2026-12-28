@@ -463,6 +463,7 @@ class AnalyticsController extends Controller
             $sourceLabel = match ($click['source'] ?? 'direct') {
                 'qr' => Craft::t('smartlink-manager', 'QR'),
                 'landing' => Craft::t('smartlink-manager', 'Landing'),
+                'graphql' => Craft::t('smartlink-manager', 'GraphQL'),
                 default => Craft::t('smartlink-manager', 'Direct'),
             };
 

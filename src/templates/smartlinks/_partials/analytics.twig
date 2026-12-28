@@ -165,6 +165,8 @@
                                                 {{ "QR"|t('smartlink-manager') }}
                                             {% elseif source == 'landing' %}
                                                 {{ "Landing"|t('smartlink-manager') }}
+                                            {% elseif source == 'graphql' %}
+                                                {{ "GraphQL"|t('smartlink-manager') }}
                                             {% else %}
                                                 {{ "Direct"|t('smartlink-manager') }}
                                             {% endif %}
