@@ -1,6 +1,6 @@
 # Changelog
 
-## [5.40.0](https://github.com/LindemannRock/craft-smartlink-manager/compare/v5.39.1...v5.40.0) (2026-12-28)
+## [5.40.0](https://github.com/LindemannRock/craft-smartlink-manager/compare/v5.39.1...v5.40.0) - 2026-12-28
 
 
 ### Added
