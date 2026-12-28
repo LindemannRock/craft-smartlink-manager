@@ -1,5 +1,56 @@
 # Changelog
 
+## [5.40.0](https://github.com/LindemannRock/craft-smartlink-manager/compare/v5.39.1...v5.40.0) - 2026-12-28
+
+
+### Added
+
+* **integrations:** add bulk validation for native SmartLink references ([3beb35b](https://github.com/LindemannRock/craft-smartlink-manager/commit/3beb35b1d0ef416b362ca44fe7f900e6c7600a55))
+
+
+### Fixed
+
+* **analytics:** label GraphQL visits in reports and exports ([4f6805b](https://github.com/LindemannRock/craft-smartlink-manager/commit/4f6805bfd281b3c129f2dd120fec796eb4069304))
+* **analytics:** preserve interaction history when trashing smart links ([32751b5](https://github.com/LindemannRock/craft-smartlink-manager/commit/32751b57c79156f18b5739be21e69ddd53ca4cce))
+* **analytics:** preserve link names and versions in Excel exports ([b70a27d](https://github.com/LindemannRock/craft-smartlink-manager/commit/b70a27d94bc2d19df11969eda68413721f6ae061))
+* **cp:** display Norwegian Bokmål for Craft accounts ([4fa4745](https://github.com/LindemannRock/craft-smartlink-manager/commit/4fa4745577b0a139fbfca02b667a21502adffcdf))
+* **cp:** keep new SmartLinks disabled on sites the creator cannot edit ([b647bad](https://github.com/LindemannRock/craft-smartlink-manager/commit/b647badc55167439b33b139b55cb497277e649b0))
+* **cp:** preserve header action order on narrow screens ([061130b](https://github.com/LindemannRock/craft-smartlink-manager/commit/061130b12d00c037635135be19444f9ed5ed472d))
+* **cp:** prevent overlapping footers in SmartLink editor and QR pickers ([23fe753](https://github.com/LindemannRock/craft-smartlink-manager/commit/23fe753b901fc79a19c9ce1567cb78b1cab8421d))
+* **cp:** prevent overlapping footers in SmartLink field pickers ([ac908c7](https://github.com/LindemannRock/craft-smartlink-manager/commit/ac908c792a5d637bf4ba2d148c9bd06f8538f619))
+* **cp:** submit the rendered site when saving SmartLinks ([1819a49](https://github.com/LindemannRock/craft-smartlink-manager/commit/1819a4961b3acf3d2a75005e0c859347881bf559))
+* **deps:** require Base 5.44.0 and Logging Library 5.21.4 ([5dc91f5](https://github.com/LindemannRock/craft-smartlink-manager/commit/5dc91f5ad36e0e87d014dec4842f82990eb4fb12))
+* **deps:** require Craft 5.12.7, Base 5.43.0 and Logging Library 5.21.3 ([7a68a3c](https://github.com/LindemannRock/craft-smartlink-manager/commit/7a68a3cf4ea39faa4d8d967563669139e588a436))
+* **elements:** coordinate SmartLink status changes and preserve localized destinations ([a63941f](https://github.com/LindemannRock/craft-smartlink-manager/commit/a63941f79a7fa8254354b800a24f3c6d105d7bb5))
+* **elements:** include undated SmartLinks in enabled queries ([474d844](https://github.com/LindemannRock/craft-smartlink-manager/commit/474d84465106b32af77b9176593c058e4966a70c))
+* **elements:** index localized image changes on SmartLinks ([ef19259](https://github.com/LindemannRock/craft-smartlink-manager/commit/ef1925992000878b536a298c272c4072cd8a5570))
+* **elements:** index localized title changes ([a338422](https://github.com/LindemannRock/craft-smartlink-manager/commit/a33842267b61eba6ec718ef5fad7ea9a0b84904a))
+* **elements:** invalidate cached authors and images when IDs change ([5449823](https://github.com/LindemannRock/craft-smartlink-manager/commit/54498230646a27f039ac3468e6484ac8c8d957b3))
+* **elements:** keep paused SmartLinks disabled on other sites after site expansion ([8cfc724](https://github.com/LindemannRock/craft-smartlink-manager/commit/8cfc72416b890469428e4c8ddb917582e88137f0))
+* **elements:** load current interaction counts for cached index rows ([720a4d2](https://github.com/LindemannRock/craft-smartlink-manager/commit/720a4d2e2695f36fb22e2b226ea548abbb2b5c36))
+* **elements:** preserve disabled SmartLinks on single-site bulk actions and resaves ([8144afe](https://github.com/LindemannRock/craft-smartlink-manager/commit/8144afefb8c3badab702b4757b538dbe4f5fc340))
+* **elements:** preserve SmartLink author and post date across duplicate sites ([c912c8e](https://github.com/LindemannRock/craft-smartlink-manager/commit/c912c8ecee9d0c5a8d650485e2a133e110ea26d7))
+* **elements:** respect global and site enablement for SmartLinks ([1dfe4d8](https://github.com/LindemannRock/craft-smartlink-manager/commit/1dfe4d87275d569b2edeb5262659ce2abe01ec4d))
+* **elements:** share a unique SmartLink slug when duplicating from any site ([b31cf3a](https://github.com/LindemannRock/craft-smartlink-manager/commit/b31cf3a28989187fec2d55891184fc44daee78ca))
+* **elements:** stabilize SmartLink pagination for tied post dates ([c958f13](https://github.com/LindemannRock/craft-smartlink-manager/commit/c958f13a06700cf2a8402917d1795aa6c9748336))
+* **elements:** use localized titles in default SmartLink queries ([c2ba861](https://github.com/LindemannRock/craft-smartlink-manager/commit/c2ba8610383f572ef4022c760225f60d5ff91eb2))
+* **fields:** invalidate cached SmartLink references after element changes ([f1ab12d](https://github.com/LindemannRock/craft-smartlink-manager/commit/f1ab12deff6b18fb9ffc05a19ee7a864b6494243))
+* **fields:** preserve editor-defined SmartLink selection order ([37d2d48](https://github.com/LindemannRock/craft-smartlink-manager/commit/37d2d481dab50eb33926695d8657d6180cef623a))
+* **gql:** respect schema site access for queries and field selections ([d5707c2](https://github.com/LindemannRock/craft-smartlink-manager/commit/d5707c2297a4a0ace7ce790c50180b02251f814e))
+* **import-export:** count CSV rows once and warn on interrupted saves ([c6c8ef2](https://github.com/LindemannRock/craft-smartlink-manager/commit/c6c8ef296b74f955015754a75507fd172e64337e))
+* **import-export:** keep omitted sites disabled during CSV import ([8c36136](https://github.com/LindemannRock/craft-smartlink-manager/commit/8c3613624c889c5607bdfef3363f910e392b54b9))
+* **import-export:** preserve disabled SmartLinks in CSV exports ([400e3e2](https://github.com/LindemannRock/craft-smartlink-manager/commit/400e3e2be4b9a97b62a655e5c21869b33123d30e))
+* **import-export:** validate CSV site identifiers and prioritize handles ([fd11b76](https://github.com/LindemannRock/craft-smartlink-manager/commit/fd11b763874329ac216fe1cb3d67de78faa12ddf))
+* **integrations:** limit SmartLink picker to enabled links on the editing site ([6fd0794](https://github.com/LindemannRock/craft-smartlink-manager/commit/6fd07947321ba64c74241063ceee84e4bce893c7))
+* **qr-code:** replace stale artwork when logo assets change ([1424d03](https://github.com/LindemannRock/craft-smartlink-manager/commit/1424d03e6c95c125befcd30be79376aae8bc9031))
+
+
+### Changed
+
+* **elements:** batch explicitly requested SmartLink images and authors ([856d5b2](https://github.com/LindemannRock/craft-smartlink-manager/commit/856d5b2105574b496e038124fea8ead0f9ee85c4))
+* **smartlinks:** avoid redundant validation on ordinary saves ([b4938dc](https://github.com/LindemannRock/craft-smartlink-manager/commit/b4938dc93e5473548cc44d287650e423b1dabfec))
+* **smartlinks:** batch localized content loading and streamline link validation ([eb7daff](https://github.com/LindemannRock/craft-smartlink-manager/commit/eb7daffddf7abe0823064dac3fbdce31f6f1c872))
+
 ## [5.39.1](https://github.com/LindemannRock/craft-smartlink-manager/compare/v5.39.0...v5.39.1) - 2026-12-11
 
 
